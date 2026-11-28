@@ -12,6 +12,23 @@ import StatusTag from '../../components/ui/StatusTag';
 import OperatorOverviewKpi from './components/OperatorOverviewKpi';
 import OperatorTransactionsTab from './components/OperatorTransactionsTab';
 
+// Helper chuẩn hóa item từ kết quả searchMyInventory ({ source, slot, bagName, item: {...} })
+function unwrapScanEntry(entry) {
+  if (!entry || typeof entry !== 'object') return {};
+  const core = entry.item && typeof entry.item === 'object' ? entry.item : entry;
+  return {
+    ...core,
+    source: entry.source || core.source || entry.containerType || 'INVENTORY',
+    slot: entry.slot ?? core.slot,
+    bagName: entry.bagName || core.bagName || null,
+    mountName: entry.mountName || core.mountName || null,
+  };
+}
+
+function resolveAuctionExpiry(row) {
+  return row?.expireAt || row?.expiresAt || row?.expiredAt || row?.endTime || row?.soldAt || null;
+}
+
 export default function EconomyAuditPage() {
   const { lang } = useLanguage();
   const navigate = useNavigate();
@@ -24,6 +41,12 @@ export default function EconomyAuditPage() {
 
   // Auction detail modal state
   const [selectedAuction, setSelectedAuction] = useState(null);
+
+  // Licenses pagination & filter state
+  const [licenseSearchInput, setLicenseSearchInput] = useState('');
+  const [licenseSearch, setLicenseSearch] = useState('');
+  const [licenseStatus, setLicenseStatus] = useState('');
+  const [licensePage, setLicensePage] = useState(1);
 
   const { data: overview, loading: overviewLoading } = useAsyncData(
     () => operatorApi.getOverview(),
@@ -43,8 +66,13 @@ export default function EconomyAuditPage() {
   );
 
   const { data: licensesData, loading: licensesLoading } = useAsyncData(
-    () => operatorApi.getLicenses(),
-    [],
+    () => {
+      const params = { page: licensePage, limit: 12 };
+      if (licenseSearch.trim()) params.q = licenseSearch.trim();
+      if (licenseStatus) params.status = licenseStatus;
+      return operatorApi.getLicenses(params);
+    },
+    [licensePage, licenseSearch, licenseStatus],
     { immediate: subTab === 'MARKET_LICENSES' }
   );
 
@@ -58,15 +86,25 @@ export default function EconomyAuditPage() {
     setScanQuery(scanInput.trim());
   };
 
-  // Backend scanItemServerWide trả về { keyword, matchedPlayersCount, matches }
-  const scanMatches = Array.isArray(scanData?.matches) ? scanData.matches : [];
+  const handleLicenseSearchSubmit = (e) => {
+    e.preventDefault();
+    setLicensePage(1);
+    setLicenseSearch(licenseSearchInput.trim());
+  };
 
+  const scanMatches = Array.isArray(scanData?.matches) ? scanData.matches : [];
   const auctionsList = Array.isArray(auctionsData?.items) ? auctionsData.items : [];
+
   const licensesList = Array.isArray(licensesData?.items)
     ? licensesData.items
     : Array.isArray(licensesData?.licenses)
     ? licensesData.licenses
     : [];
+  const licensePagination = licensesData?.pagination || {
+    page: licensePage,
+    totalPages: 1,
+    total: licensesList.length,
+  };
 
   const scanColumns = [
     {
@@ -91,18 +129,23 @@ export default function EconomyAuditPage() {
       key: 'locations',
       header: lang === 'vi' ? 'VỊ TRÍ LƯU TRỮ KHỚP' : 'MATCHED LOCATIONS',
       render: (row) => {
-        const items = Array.isArray(row.items) ? row.items : [];
-        const sources = [...new Set(items.map((it) => it.source || it.containerType || 'INVENTORY'))];
+        const normalizedItems = (Array.isArray(row.items) ? row.items : []).map(unwrapScanEntry);
+        const firstItem = normalizedItems[0] || {};
+        const sources = [...new Set(normalizedItems.map((it) => it.source || 'INVENTORY'))];
+
         return (
-          <div className="space-y-1 font-mono text-xs">
-            <div className="font-bold text-ink-primary">
-              {items[0]?.displayName || items[0]?.type || scanQuery} ({row.totalMatched}{' '}
-              {lang === 'vi' ? 'ô/vị trí' : 'slots'})
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {sources.map((src) => (
-                <StatusTag key={src} label={src} variant="neutral" />
-              ))}
+          <div className="flex items-center gap-2.5 font-mono text-xs">
+            <ItemSlotCell item={firstItem} size="sm" onClick={() => setSelectedScanMatch(row)} />
+            <div className="space-y-1">
+              <div className="font-bold text-ink-primary">
+                {firstItem.displayName || firstItem.type || scanQuery} ({row.totalMatched}{' '}
+                {lang === 'vi' ? 'ô/vị trí' : 'slots'})
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {sources.map((src) => (
+                  <StatusTag key={src} label={src} variant="neutral" />
+                ))}
+              </div>
             </div>
           </div>
         );
@@ -155,28 +198,33 @@ export default function EconomyAuditPage() {
     },
     {
       key: 'status',
-      header: lang === 'vi' ? 'TRẠNG THÁI // CHI TIẾT' : 'STATUS // INSPECT',
+      header: lang === 'vi' ? 'HẠN ĐẤU GIÁ // CHI TIẾT' : 'EXPIRY // INSPECT',
       align: 'right',
-      render: (row) => (
-        <div className="flex flex-col items-end gap-1 font-mono text-xs">
-          <div className="flex items-center gap-1.5">
-            <StatusTag
-              label={row.status || 'ACTIVE'}
-              variant={row.status === 'ACTIVE' ? 'emerald' : 'neutral'}
-            />
-            <button
-              type="button"
-              onClick={() => setSelectedAuction(row)}
-              className="border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold hover:bg-ink-primary hover:text-white"
-            >
-              [CHI TIẾT]
-            </button>
+      render: (row) => {
+        const expiryVal = resolveAuctionExpiry(row);
+        return (
+          <div className="flex flex-col items-end gap-1 font-mono text-xs">
+            <div className="flex items-center gap-1.5">
+              <StatusTag
+                label={row.status || 'ACTIVE'}
+                variant={row.status === 'ACTIVE' ? 'emerald' : 'neutral'}
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedAuction(row)}
+                className="border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold hover:bg-ink-primary hover:text-white"
+              >
+                [CHI TIẾT]
+              </button>
+            </div>
+            <div className="text-[10px] text-ink-secondary">
+              {expiryVal
+                ? `${lang === 'vi' ? 'Hết hạn:' : 'Exp:'} ${formatDateTime(expiryVal, lang)}`
+                : formatDateTime(row.listedAt, lang)}
+            </div>
           </div>
-          <div className="text-[10px] text-ink-secondary">
-            {formatDateTime(row.listedAt || row.expiresAt, lang)}
-          </div>
-        </div>
-      ),
+        );
+      },
     },
   ];
 
@@ -188,10 +236,21 @@ export default function EconomyAuditPage() {
         <div className="font-mono text-xs">
           <div className="font-bold text-ink-primary">{row.displayName || row.itemId}</div>
           <div className="text-[11px] text-ink-secondary">
-            {lang === 'vi' ? 'Chủ sở hữu hiện tại: ' : 'Holder: '}
+            {lang === 'vi' ? 'Chủ sở hữu: ' : 'Holder: '}
             <strong>{row.currentHolder?.username || row.ownerUsername || 'NONE'}</strong>
           </div>
         </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: lang === 'vi' ? 'TRẠNG THÁI' : 'STATUS',
+      align: 'center',
+      render: (row) => (
+        <StatusTag
+          label={row.status || (row.currentHolder ? 'ACTIVE' : 'OPEN')}
+          variant={row.currentHolder ? 'emerald' : 'neutral'}
+        />
       ),
     },
     {
@@ -318,7 +377,7 @@ export default function EconomyAuditPage() {
 
       {subTab === 'MARKET_LICENSES' && (
         <div className="grid gap-4 lg:grid-cols-12">
-          <div className="space-y-3 lg:col-span-7">
+          <div className="space-y-3 lg:col-span-6">
             <div className="border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs font-bold uppercase text-ink-primary">
               [LIVE AUCTIONS // {lang === 'vi' ? 'PHIÊN ĐẤU GIÁ TOÀN SERVER' : 'SERVER AUCTIONS'}]
             </div>
@@ -330,16 +389,87 @@ export default function EconomyAuditPage() {
             />
           </div>
 
-          <div className="space-y-3 lg:col-span-5">
-            <div className="border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs font-bold uppercase text-ink-primary">
-              [LICENSES // {lang === 'vi' ? 'DANH MỤC GIẤY PHÉP' : 'LICENSE POOLS'}]
+          <div className="space-y-3 lg:col-span-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
+              <span className="font-bold uppercase text-ink-primary">
+                [LICENSES // {lang === 'vi' ? 'DANH MỤC GIẤY PHÉP' : 'LICENSE POOLS'}]
+              </span>
+              <span className="text-[11px] text-ink-secondary tabular-nums">
+                {lang === 'vi' ? 'TỔNG' : 'TOTAL'}:{' '}
+                <strong className="text-ink-primary">
+                  {licensePagination.total ?? licensesList.length}
+                </strong>
+              </span>
             </div>
+
+            {/* Bộ lọc tìm kiếm License */}
+            <form
+              onSubmit={handleLicenseSearchSubmit}
+              className="flex flex-wrap items-center gap-2 border border-border-strong bg-surface p-2.5 font-mono text-xs"
+            >
+              <input
+                type="text"
+                value={licenseSearchInput}
+                onChange={(e) => setLicenseSearchInput(e.target.value)}
+                placeholder={lang === 'vi' ? 'Tìm tên giấy phép...' : 'Search license...'}
+                className="min-w-[140px] flex-1 border border-border-strong bg-canvas px-2.5 py-1 text-xs"
+              />
+              <select
+                value={licenseStatus}
+                onChange={(e) => {
+                  setLicensePage(1);
+                  setLicenseStatus(e.target.value);
+                }}
+                className="border border-border-strong bg-canvas px-2 py-1 text-xs font-semibold"
+              >
+                <option value="">ALL STATUS</option>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="OPEN">OPEN</option>
+              </select>
+              <button
+                type="submit"
+                className="border border-border-strong bg-ink-primary px-3 py-1 font-bold text-white"
+              >
+                [LỌC]
+              </button>
+            </form>
+
             <DataTable
               columns={licenseColumns}
               rows={licensesList}
               rowKey={(row, idx) => row.itemId || idx}
               loading={licensesLoading}
             />
+
+            {/* Thanh phân trang Licenses */}
+            <div className="flex items-center justify-between border border-border-strong bg-surface px-3 py-2 font-mono text-xs tabular-nums">
+              <span className="text-[11px] text-ink-secondary">
+                {lang === 'vi' ? 'HIỂN THỊ' : 'SHOWING'} {licensesList.length} /{' '}
+                {licensePagination.total ?? licensesList.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={licensePage <= 1}
+                  onClick={() => setLicensePage((p) => Math.max(1, p - 1))}
+                  className="border border-border-strong bg-canvas px-2 py-0.5 font-bold disabled:opacity-40"
+                >
+                  {'< TRƯỚC'}
+                </button>
+                <span className="font-bold text-ink-primary">
+                  {licensePagination.page || licensePage} /{' '}
+                  {Math.max(1, licensePagination.totalPages || 1)}
+                </span>
+                <button
+                  type="button"
+                  disabled={licensePage >= (licensePagination.totalPages || 1)}
+                  onClick={() => setLicensePage((p) => p + 1)}
+                  className="border border-border-strong bg-canvas px-2 py-0.5 font-bold disabled:opacity-40"
+                >
+                  {'SAU >'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -347,20 +477,21 @@ export default function EconomyAuditPage() {
       {/* Modal Chi tiết Scan Vật phẩm của 1 Người chơi */}
       {selectedScanMatch && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           onClick={() => setSelectedScanMatch(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto border-2 border-border-strong bg-surface p-5 font-mono text-xs"
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto border-2 border-border-strong bg-surface p-5 font-mono text-xs"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-border-strong pb-3">
               <div>
-                <div className="font-bold uppercase text-accent-emerald">
+                <div className="text-sm font-bold uppercase text-accent-emerald">
                   [SCAN HOLDER DETAIL // {selectedScanMatch.username}]
                 </div>
                 <div className="text-[11px] text-ink-secondary">
-                  Total Quantity: <strong>x{selectedScanMatch.totalQuantity}</strong>
+                  Total Quantity: <strong>x{selectedScanMatch.totalQuantity}</strong> (
+                  {selectedScanMatch.totalMatched} {lang === 'vi' ? 'vị trí' : 'slots'})
                 </div>
               </div>
               <button
@@ -373,38 +504,58 @@ export default function EconomyAuditPage() {
             </div>
 
             <div className="mt-4 space-y-2.5">
-              {(selectedScanMatch.items || []).map((it, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-start gap-3 border border-border-subtle bg-canvas p-3"
-                >
-                  <ItemSlotCell item={it} size="md" />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-ink-primary">
-                        {it.displayName || it.type} x{it.amount ?? 1}
-                      </span>
-                      <StatusTag
-                        label={
-                          it.mountName
-                            ? `${it.mountName} (${it.source})`
-                            : `${it.source || 'INVENTORY'}${
-                                it.slot !== undefined ? ` #${it.slot}` : ''
-                              }`
-                        }
-                        variant="emerald"
-                      />
-                    </div>
-                    {Array.isArray(it.lore) && it.lore.length > 0 && (
-                      <div className="border border-mc-tooltip-border bg-mc-tooltip-bg p-2 text-[11px] text-[#AAAAAA]">
-                        {it.lore.map((line, lIdx) => (
-                          <div key={lIdx}>{line || '\u00A0'}</div>
-                        ))}
+              {(selectedScanMatch.items || []).map((rawEntry, idx) => {
+                const it = unwrapScanEntry(rawEntry);
+                const validLore = Array.isArray(it.lore)
+                  ? it.lore.filter((l) => typeof l === 'string' && l.trim() !== '')
+                  : [];
+
+                return (
+                  <div
+                    key={idx}
+                    className="flex items-start gap-3.5 border border-border-subtle bg-canvas p-3.5"
+                  >
+                    <ItemSlotCell item={it} size="md" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-sm font-bold text-ink-primary">
+                            {it.displayName || it.type || 'UNKNOWN_ITEM'}
+                          </span>{' '}
+                          <span className="font-bold text-accent-emerald">
+                            x{it.amount ?? 1}
+                          </span>
+                          {it.type && (
+                            <div className="text-[10px] text-ink-secondary">{it.type}</div>
+                          )}
+                        </div>
+                        <StatusTag
+                          label={
+                            it.mountName
+                              ? `${it.mountName} (${it.source})`
+                              : it.bagName
+                              ? `${it.bagName} (${it.source}${
+                                  it.slot !== undefined ? ` #${it.slot}` : ''
+                                })`
+                              : `${it.source || 'INVENTORY'}${
+                                  it.slot !== undefined ? ` #${it.slot}` : ''
+                                }`
+                          }
+                          variant="emerald"
+                        />
                       </div>
-                    )}
+
+                      {validLore.length > 0 && (
+                        <div className="border border-mc-tooltip-border bg-mc-tooltip-bg p-2.5 text-[11px] text-[#AAAAAA]">
+                          {validLore.map((line, lIdx) => (
+                            <div key={lIdx}>{line}</div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -413,11 +564,11 @@ export default function EconomyAuditPage() {
       {/* Modal Chi tiết Phiên Đấu Giá */}
       {selectedAuction && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           onClick={() => setSelectedAuction(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto border-2 border-border-strong bg-surface p-5 font-mono text-xs"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto border-2 border-border-strong bg-surface p-5 font-mono text-xs"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-border-strong pb-3">
@@ -434,14 +585,14 @@ export default function EconomyAuditPage() {
             </div>
 
             <div className="mt-4 space-y-3">
-              <div className="flex items-start gap-3 border border-border-subtle bg-canvas p-3">
+              <div className="flex items-start gap-3.5 border border-border-subtle bg-canvas p-3.5">
                 <ItemSlotCell item={selectedAuction.item} size="lg" />
                 <div className="space-y-1">
-                  <div className="font-bold text-ink-primary">
+                  <div className="text-sm font-bold text-ink-primary">
                     {selectedAuction.item?.displayName || selectedAuction.item?.type} x
                     {selectedAuction.item?.amount ?? 1}
                   </div>
-                  <div className="text-[11px] text-ink-secondary">
+                  <div className="text-xs text-ink-secondary">
                     Seller: <strong>{selectedAuction.seller?.username || 'Unknown'}</strong>
                   </div>
                   <div>
@@ -450,20 +601,24 @@ export default function EconomyAuditPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 border border-border-subtle bg-canvas p-3 text-[11px]">
+              <div className="grid grid-cols-2 gap-3 border border-border-subtle bg-canvas p-3.5 text-xs">
                 <div>
-                  <span className="text-ink-secondary">LISTED AT:</span>
-                  <div className="font-bold">{formatDateTime(selectedAuction.listedAt, lang)}</div>
+                  <span className="text-[11px] text-ink-secondary">LISTED AT:</span>
+                  <div className="font-bold text-ink-primary">
+                    {formatDateTime(selectedAuction.listedAt, lang)}
+                  </div>
                 </div>
                 <div>
-                  <span className="text-ink-secondary">EXPIRES AT:</span>
-                  <div className="font-bold">{formatDateTime(selectedAuction.expiresAt, lang)}</div>
+                  <span className="text-[11px] text-ink-secondary">EXPIRES AT:</span>
+                  <div className="font-bold text-accent-amber">
+                    {formatDateTime(resolveAuctionExpiry(selectedAuction), lang)}
+                  </div>
                 </div>
               </div>
 
               {Array.isArray(selectedAuction.item?.lore) &&
                 selectedAuction.item.lore.length > 0 && (
-                  <div className="border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-3 text-[11px] text-[#AAAAAA]">
+                  <div className="border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-3.5 text-xs text-[#AAAAAA]">
                     {selectedAuction.item.lore.map((line, i) => (
                       <div key={i}>{line || '\u00A0'}</div>
                     ))}

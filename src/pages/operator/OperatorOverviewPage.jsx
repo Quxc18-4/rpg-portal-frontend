@@ -5,24 +5,27 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useAuth } from '../../hooks/useAuth';
 import { formatDateTime } from '../../utils/date.util';
-import PlayerBadge from '../../components/rpg/PlayerBadge';
 import DataTable from '../../components/ui/DataTable';
 import StatusTag from '../../components/ui/StatusTag';
 import OperatorOverviewKpi from './components/OperatorOverviewKpi';
+import OperatorAdminPolicyTab from './components/OperatorAdminPolicyTab';
+
+const LOGS_PER_PAGE = 8;
 
 export default function OperatorOverviewPage() {
   const { lang } = useLanguage();
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
 
+  // Audit Log filter & pagination
+  const [logFilter, setLogFilter] = useState('ALL');
+  const [logPage, setLogPage] = useState(1);
+
+  // Role Assignment state (Admin only)
   const [roleUsername, setRoleUsername] = useState('');
   const [targetRole, setTargetRole] = useState('MODERATOR');
-  const [roleMsg, setRoleMsg] = useState(null);
   const [roleSubmitting, setRoleSubmitting] = useState(false);
-
-  const [policyDraft, setPolicyDraft] = useState(null);
-  const [policyMsg, setPolicyMsg] = useState(null);
-  const [policySaving, setPolicySaving] = useState(false);
+  const [roleFeedback, setRoleFeedback] = useState(null);
 
   const {
     data: overview,
@@ -34,84 +37,65 @@ export default function OperatorOverviewPage() {
     data: logsData,
     loading: logsLoading,
     reload: reloadLogs,
-  } = useAsyncData(() => operatorApi.getLogs({ page: 1, limit: 25 }), []);
+  } = useAsyncData(() => operatorApi.getAuditLogs({ limit: 80 }), []);
 
   const {
     data: staffData,
     loading: staffLoading,
     reload: reloadStaff,
-  } = useAsyncData(() => operatorApi.getStaffList(), [], { immediate: isAdmin });
+  } = useAsyncData(() => operatorApi.getStaff(), [], { immediate: isAdmin });
 
-  const {
-    data: policyData,
-    loading: policyLoading,
-    reload: reloadPolicy,
-  } = useAsyncData(() => operatorApi.getModeratorPolicy(), [], { immediate: isAdmin });
-
-  const effectivePolicyJson =
-    policyDraft !== null
-      ? policyDraft
-      : policyData
-      ? JSON.stringify(policyData, null, 2)
-      : '';
-
-  const logsList = Array.isArray(logsData?.items)
-    ? logsData.items
-    : Array.isArray(logsData?.logs)
-    ? logsData.logs
-    : Array.isArray(logsData)
+  const allAuditLogs = Array.isArray(logsData)
     ? logsData
+    : Array.isArray(logsData?.items)
+    ? logsData.items
     : [];
 
-  const staffList = Array.isArray(staffData?.staff)
-    ? staffData.staff
-    : Array.isArray(staffData)
+  const filteredLogs = allAuditLogs.filter((row) => {
+    if (logFilter === 'STAFF') return row.actorUsername && row.actorUsername !== 'SYSTEM';
+    if (logFilter === 'SYSTEM') return !row.actorUsername || row.actorUsername === 'SYSTEM';
+    return true;
+  });
+
+  const totalLogPages = Math.max(1, Math.ceil(filteredLogs.length / LOGS_PER_PAGE));
+  const safeLogPage = Math.min(logPage, totalLogPages);
+  const visibleLogs = filteredLogs.slice(
+    (safeLogPage - 1) * LOGS_PER_PAGE,
+    safeLogPage * LOGS_PER_PAGE
+  );
+
+  const staffList = Array.isArray(staffData)
     ? staffData
+    : Array.isArray(staffData?.items)
+    ? staffData.items
     : [];
 
-  const handleRoleUpdate = async (e) => {
+  const handleAssignRole = async (e) => {
     e.preventDefault();
-    if (!roleUsername.trim()) return;
+    const cleanUser = roleUsername.trim();
+    if (!cleanUser) return;
+
     setRoleSubmitting(true);
-    setRoleMsg(null);
+    setRoleFeedback(null);
     try {
-      await operatorApi.updatePlayerRole(roleUsername.trim(), { role: targetRole });
-      setRoleMsg({
+      await operatorApi.assignRole(cleanUser, { role: targetRole });
+      setRoleFeedback({
         ok: true,
         text:
           lang === 'vi'
-            ? `Đã cập nhật quyền [${targetRole}] cho ${roleUsername.trim()}.`
-            : `Updated ${roleUsername.trim()} role to [${targetRole}].`,
+            ? `Đã cập nhật quyền [${targetRole}] cho ${cleanUser}.`
+            : `Updated role [${targetRole}] for ${cleanUser}.`,
       });
       setRoleUsername('');
       reloadStaff();
+      reloadLogs();
     } catch (err) {
-      setRoleMsg({ ok: false, text: err?.message || 'ROLE_UPDATE_FAILED' });
+      setRoleFeedback({
+        ok: false,
+        text: err?.message || 'ROLE_ASSIGN_FAILED',
+      });
     } finally {
       setRoleSubmitting(false);
-    }
-  };
-
-  const handleSavePolicy = async (e) => {
-    e.preventDefault();
-    setPolicySaving(true);
-    setPolicyMsg(null);
-    try {
-      const parsed = JSON.parse(effectivePolicyJson);
-      await operatorApi.updateModeratorPolicy(parsed);
-      await reloadPolicy();
-      setPolicyDraft(null);
-      setPolicyMsg({
-        ok: true,
-        text:
-          lang === 'vi'
-            ? 'Đã lưu cấu hình quyền hạn Moderator.'
-            : 'Saved Moderator policy configuration.',
-      });
-    } catch (err) {
-      setPolicyMsg({ ok: false, text: err?.message || 'INVALID_JSON_OR_SAVE_FAILED' });
-    } finally {
-      setPolicySaving(false);
     }
   };
 
@@ -136,7 +120,7 @@ export default function OperatorOverviewPage() {
       header: lang === 'vi' ? 'LỆNH // MỤC TIÊU' : 'COMMAND // TARGET',
       render: (row) => (
         <div className="space-y-1 font-mono text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <StatusTag label={row.action || 'AUDIT'} variant="amber" />
             <StatusTag
               label={row.status || 'PENDING'}
@@ -165,12 +149,14 @@ export default function OperatorOverviewPage() {
     },
     {
       key: 'reason',
-      header: lang === 'vi' ? 'THAM SỐ // LÝ DO' : 'PAYLOAD // REASON',
+      header: lang === 'vi' ? 'LÝ DO // THAM SỐ' : 'REASON // PAYLOAD',
       render: (row) => (
         <div className="font-mono text-xs">
           <div className="text-ink-primary">{row.reason || '—'}</div>
           {row.payload && Object.keys(row.payload).length > 0 && (
-            <div className="text-[10px] text-ink-secondary">{JSON.stringify(row.payload)}</div>
+            <div className="break-all text-[10px] text-ink-secondary">
+              {JSON.stringify(row.payload)}
+            </div>
           )}
         </div>
       ),
@@ -179,18 +165,25 @@ export default function OperatorOverviewPage() {
 
   const staffColumns = [
     {
-      key: 'member',
-      header: lang === 'vi' ? 'NHÂN SỰ QUẢN TRỊ' : 'STAFF MEMBER',
-      render: (row) => <PlayerBadge player={row} showUuid />,
+      key: 'username',
+      header: lang === 'vi' ? 'NHÂN SỰ' : 'STAFF MEMBER',
+      render: (row) => (
+        <Link
+          to={`/operator/inspect?username=${encodeURIComponent(row.username)}`}
+          className="font-mono text-xs font-bold text-ink-primary underline hover:text-accent-emerald"
+        >
+          {row.username}
+        </Link>
+      ),
     },
     {
       key: 'role',
-      header: lang === 'vi' ? 'CẤP QUYỀN' : 'ROLE',
+      header: lang === 'vi' ? 'CẤP BẬC' : 'ROLE',
       align: 'right',
       render: (row) => (
         <StatusTag
           label={row.role || 'MODERATOR'}
-          variant={row.role === 'ADMIN' ? 'crimson' : 'amber'}
+          variant={row.role === 'ADMIN' ? 'crimson' : 'emerald'}
         />
       ),
     },
@@ -198,21 +191,16 @@ export default function OperatorOverviewPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header & Quick Navigation */}
+      {/* Command Center Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border border-border-strong bg-surface p-4">
         <div>
           <div className="font-mono text-xs font-bold uppercase text-accent-crimson">
             [OPERATOR OVERVIEW // COMMAND &amp; AUDIT CENTER]
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-ink-secondary">
-            <span>
-              {lang === 'vi' ? 'NHÂN SỰ:' : 'STAFF:'}{' '}
-              <strong className="text-ink-primary">{user?.username || 'STAFF'}</strong>
-            </span>
-            <StatusTag
-              label={user?.role || 'MODERATOR'}
-              variant={isAdmin ? 'crimson' : 'amber'}
-            />
+            <span>{lang === 'vi' ? 'NHÂN SỰ:' : 'OPERATOR:'}</span>
+            <strong className="text-ink-primary">{user?.username}</strong>
+            <StatusTag label={user?.role || 'MODERATOR'} variant="crimson" />
           </div>
         </div>
 
@@ -221,19 +209,20 @@ export default function OperatorOverviewPage() {
             to="/operator/economy"
             className="border border-border-strong bg-canvas px-3 py-1.5 font-bold text-ink-primary hover:bg-subheader"
           >
-            [{lang === 'vi' ? 'KINH TẾ & RMT >' : 'ECONOMY AUDIT >'}]
+            [{lang === 'vi' ? 'KINH TẾ & RMT >' : 'ECONOMY & RMT >'}]
           </Link>
           <Link
             to="/operator/inspect"
             className="border border-border-strong bg-canvas px-3 py-1.5 font-bold text-ink-primary hover:bg-subheader"
           >
-            [{lang === 'vi' ? 'SOI 360° & LỆNH >' : 'PLAYER 360 >'}]
+            [{lang === 'vi' ? 'SOI 360° & LỆNH >' : 'INSPECT 360° >'}]
           </Link>
           <button
             type="button"
             onClick={() => {
               reloadOverview();
               reloadLogs();
+              if (isAdmin) reloadStaff();
             }}
             className="border border-border-strong bg-ink-primary px-3 py-1.5 font-bold text-white hover:bg-accent-emerald"
           >
@@ -245,122 +234,166 @@ export default function OperatorOverviewPage() {
       {/* KPI Strip */}
       <OperatorOverviewKpi overview={overview} loading={overviewLoading} lang={lang} />
 
-      {/* Audit Logs */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
-          <span className="font-bold uppercase text-ink-primary">
-            [SYSTEM AUDIT LOGS // {lang === 'vi' ? 'NHẬT KÝ THAO TÁC QUẢN TRỊ' : 'STAFF LOGS'}]
-          </span>
-          <button
-            type="button"
-            onClick={() => reloadLogs()}
-            className="border border-border-strong bg-canvas px-2.5 py-1 font-bold hover:bg-subheader"
-          >
-            [REFRESH]
-          </button>
-        </div>
-        <DataTable
-          columns={logColumns}
-          rows={logsList}
-          rowKey={(row, idx) => row._id || row.id || idx}
-          loading={logsLoading}
-        />
-      </div>
-
-      {/* Admin Only: Staff Management & Moderator Policy */}
-      {isAdmin && (
-        <div className="grid gap-4 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-6">
-            <form
-              onSubmit={handleRoleUpdate}
-              className="space-y-3 border border-border-strong bg-surface p-4 font-mono text-xs"
-            >
-              <div className="border-b border-border-subtle pb-2 font-bold uppercase text-ink-primary">
-                [ADMIN // {lang === 'vi' ? 'BỔ NHIỆM / THU HỒI QUYỀN STAFF' : 'ASSIGN STAFF ROLE'}]
-              </div>
-              <div className="grid gap-2 sm:grid-cols-3">
-                <input
-                  type="text"
-                  value={roleUsername}
-                  onChange={(e) => setRoleUsername(e.target.value)}
-                  placeholder="Username..."
-                  className="border border-border-strong bg-canvas px-2.5 py-1.5 text-xs text-ink-primary sm:col-span-2"
-                />
-                <select
-                  value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value)}
-                  className="border border-border-strong bg-canvas px-2.5 py-1.5 text-xs font-bold text-ink-primary"
-                >
-                  <option value="MODERATOR">MODERATOR</option>
-                  <option value="ADMIN">ADMIN</option>
-                  <option value="USER">USER (REVOKE)</option>
-                </select>
-              </div>
-              {roleMsg && (
-                <div
-                  className={`border p-2 text-[11px] font-bold ${
-                    roleMsg.ok
-                      ? 'border-accent-emerald bg-canvas text-accent-emerald'
-                      : 'border-accent-crimson bg-canvas text-accent-crimson'
-                  }`}
-                >
-                  [{roleMsg.text}]
-                </div>
-              )}
-              <button
-                type="submit"
-                disabled={roleSubmitting || !roleUsername.trim()}
-                className="border border-border-strong bg-ink-primary px-4 py-1.5 font-bold text-white hover:bg-accent-emerald disabled:opacity-40"
+      {/* Main 12-Col Grid: Audit Logs bên trái (7 cột) + Phân quyền & Policy bên phải (5 cột) */}
+      <div className="grid items-start gap-4 lg:grid-cols-12">
+        {/* Cột trái: System Audit Logs gọn với phân trang 8 dòng */}
+        <div className="space-y-3 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
+            <span className="font-bold uppercase text-ink-primary">
+              [SYSTEM AUDIT LOGS // {lang === 'vi' ? 'NHẬT KÝ THAO TÁC' : 'ACTION LEDGER'}]
+            </span>
+            <div className="flex items-center gap-1.5">
+              <select
+                value={logFilter}
+                onChange={(e) => {
+                  setLogFilter(e.target.value);
+                  setLogPage(1);
+                }}
+                className="border border-border-strong bg-canvas px-2 py-1 text-[11px] font-semibold"
               >
-                {roleSubmitting ? '[UPDATING...]' : '[UPDATE ROLE]'}
+                <option value="ALL">ALL ({allAuditLogs.length})</option>
+                <option value="STAFF">STAFF COMMANDS</option>
+                <option value="SYSTEM">SYSTEM / BILLING</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => reloadLogs()}
+                className="border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-semibold hover:bg-subheader"
+              >
+                [REFRESH]
               </button>
-            </form>
-
-            <DataTable
-              columns={staffColumns}
-              rows={staffList}
-              rowKey={(row) => row.uuid || row.username}
-              loading={staffLoading}
-            />
+            </div>
           </div>
 
-          <div className="space-y-3 border border-border-strong bg-surface p-4 font-mono text-xs lg:col-span-6">
-            <div className="border-b border-border-subtle pb-2 font-bold uppercase text-ink-primary">
-              [ADMIN // {lang === 'vi' ? 'CHÍNH SÁCH GIỚI HẠN MODERATOR' : 'MODERATOR POLICY'}]
+          <DataTable
+            columns={logColumns}
+            rows={visibleLogs}
+            rowKey={(row, idx) => row._id || idx}
+            loading={logsLoading}
+          />
+
+          {/* Phân trang Audit Logs */}
+          <div className="flex items-center justify-between border border-border-strong bg-surface px-4 py-2 font-mono text-xs tabular-nums">
+            <span className="text-ink-secondary">
+              {lang === 'vi' ? 'TỔNG LOG' : 'TOTAL'}:{' '}
+              <strong className="text-ink-primary">{filteredLogs.length}</strong>
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safeLogPage <= 1}
+                onClick={() => setLogPage((p) => Math.max(1, p - 1))}
+                className="border border-border-strong bg-canvas px-2.5 py-1 font-bold disabled:opacity-40"
+              >
+                {'< TRƯỚC'}
+              </button>
+              <span className="font-bold text-ink-primary">
+                {safeLogPage} / {totalLogPages}
+              </span>
+              <button
+                type="button"
+                disabled={safeLogPage >= totalLogPages}
+                onClick={() => setLogPage((p) => Math.min(totalLogPages, p + 1))}
+                className="border border-border-strong bg-canvas px-2.5 py-1 font-bold disabled:opacity-40"
+              >
+                {'SAU >'}
+              </button>
             </div>
-            {policyLoading ? (
-              <div className="p-6 text-center text-ink-secondary">[LOADING POLICY...]</div>
-            ) : (
-              <form onSubmit={handleSavePolicy} className="space-y-3">
-                <textarea
-                  rows={12}
-                  value={effectivePolicyJson}
-                  onChange={(e) => setPolicyDraft(e.target.value)}
-                  className="w-full border border-border-strong bg-canvas p-3 font-mono text-xs text-ink-primary"
-                />
-                {policyMsg && (
+          </div>
+        </div>
+
+        {/* Cột phải: Phân quyền nhân sự & Moderator Policy ngay tầm nhìn */}
+        <div className="space-y-4 lg:col-span-5">
+          {isAdmin ? (
+            <>
+              <form
+                onSubmit={handleAssignRole}
+                className="space-y-3 border border-border-strong bg-surface p-4 font-mono text-xs"
+              >
+                <div className="border-b border-border-subtle pb-2 font-bold uppercase text-ink-primary">
+                  [ROLE ASSIGNMENT //{' '}
+                  {lang === 'vi' ? 'PHÂN QUYỀN NHÂN SỰ' : 'STAFF PERMISSIONS'}]
+                </div>
+
+                <div className="space-y-2.5">
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-ink-secondary">
+                      {lang === 'vi' ? 'TÊN TÀI KHOẢN MINECRAFT' : 'TARGET USERNAME'}
+                    </label>
+                    <input
+                      type="text"
+                      value={roleUsername}
+                      onChange={(e) => setRoleUsername(e.target.value)}
+                      placeholder="vd: Kuuhaku"
+                      className="w-full border border-border-strong bg-canvas px-2.5 py-1.5 text-xs text-ink-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-ink-secondary">
+                      {lang === 'vi' ? 'CẤP QUYỀN MỚI' : 'ASSIGN ROLE'}
+                    </label>
+                    <select
+                      value={targetRole}
+                      onChange={(e) => setTargetRole(e.target.value)}
+                      className="w-full border border-border-strong bg-canvas px-2.5 py-1.5 text-xs font-bold text-ink-primary"
+                    >
+                      <option value="USER">USER (GỠ QUYỀN STAFF)</option>
+                      <option value="MODERATOR">MODERATOR</option>
+                      <option value="ADMIN">ADMIN</option>
+                    </select>
+                  </div>
+                </div>
+
+                {roleFeedback && (
                   <div
                     className={`border p-2 text-[11px] font-bold ${
-                      policyMsg.ok
+                      roleFeedback.ok
                         ? 'border-accent-emerald bg-canvas text-accent-emerald'
                         : 'border-accent-crimson bg-canvas text-accent-crimson'
                     }`}
                   >
-                    [{policyMsg.text}]
+                    [{roleFeedback.text}]
                   </div>
                 )}
+
                 <button
                   type="submit"
-                  disabled={policySaving}
-                  className="border border-border-strong bg-ink-primary px-4 py-1.5 font-bold text-white hover:bg-accent-emerald disabled:opacity-40"
+                  disabled={roleSubmitting || !roleUsername.trim()}
+                  className="w-full border border-border-strong bg-ink-primary py-2 font-bold text-white hover:bg-accent-emerald disabled:opacity-40"
                 >
-                  {policySaving ? '[SAVING...]' : '[SAVE POLICY]'}
+                  {roleSubmitting
+                    ? '[UPDATING...]'
+                    : lang === 'vi'
+                    ? '[CẬP NHẬT QUYỀN HẠN]'
+                    : '[ASSIGN ROLE]'}
                 </button>
               </form>
-            )}
-          </div>
+
+              <div className="space-y-2">
+                <div className="border border-border-strong bg-surface px-4 py-2 font-mono text-xs font-bold uppercase text-ink-primary">
+                  [ACTIVE STAFF // {lang === 'vi' ? 'DANH SÁCH NHÂN SỰ' : 'STAFF ROSTER'}]
+                </div>
+                <DataTable
+                  columns={staffColumns}
+                  rows={staffList}
+                  rowKey={(row, idx) => row.uuid || row._id || idx}
+                  loading={staffLoading}
+                />
+              </div>
+
+              <OperatorAdminPolicyTab lang={lang} />
+            </>
+          ) : (
+            <div className="border border-border-strong bg-surface p-4 font-mono text-xs text-ink-secondary">
+              [MODERATOR ACCESS]:{' '}
+              {lang === 'vi'
+                ? 'Bạn đang đăng nhập với quyền MODERATOR. Khu vực phân quyền & giới hạn lệnh chỉ hiển thị với ADMIN.'
+                : 'Logged in as MODERATOR. Role assignment and policy limits are restricted to ADMIN.'}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

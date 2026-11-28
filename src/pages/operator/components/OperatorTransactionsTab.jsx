@@ -17,7 +17,9 @@ export default function OperatorTransactionsTab({ onInspectTarget, lang }) {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(1);
+
   const [selectedTx, setSelectedTx] = useState(null);
+  const [inspectedTradeItem, setInspectedTradeItem] = useState(null);
 
   const [appliedFilters, setAppliedFilters] = useState({
     type: 'ALL',
@@ -82,6 +84,16 @@ export default function OperatorTransactionsTab({ onInspectTarget, lang }) {
       from: '',
       to: '',
     });
+  };
+
+  const openTxModal = (row) => {
+    setInspectedTradeItem(null);
+    setSelectedTx(row);
+  };
+
+  const closeTxModal = () => {
+    setSelectedTx(null);
+    setInspectedTradeItem(null);
   };
 
   const columns = [
@@ -187,7 +199,7 @@ export default function OperatorTransactionsTab({ onInspectTarget, lang }) {
           <CurrencyDisplay currency={row.valueCopper || 0} compact />
           <button
             type="button"
-            onClick={() => setSelectedTx(row)}
+            onClick={() => openTxModal(row)}
             className="border border-border-strong bg-canvas px-2 py-0.5 text-[10px] font-bold text-ink-primary hover:bg-ink-primary hover:text-white"
           >
             [{lang === 'vi' ? 'XEM CHI TIẾT' : 'INSPECT TX'}]
@@ -352,29 +364,29 @@ export default function OperatorTransactionsTab({ onInspectTarget, lang }) {
         </div>
       </div>
 
-      {/* Transaction Detail Modal */}
+      {/* Transaction Detail Modal (Rộng max-w-5xl để 2 ChestGrid hiển thị full không thanh cuộn ngang) */}
       {selectedTx && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setSelectedTx(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={closeTxModal}
         >
           <div
-            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto border-2 border-border-strong bg-surface p-5 font-mono text-xs"
+            className="max-h-[92vh] w-full max-w-5xl overflow-y-auto border-2 border-border-strong bg-surface p-6 font-mono text-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-border-strong pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-strong pb-3">
               <div>
-                <div className="font-bold uppercase text-accent-crimson">
+                <div className="text-sm font-bold uppercase text-accent-crimson">
                   [AUDIT RECORD DETAIL // {selectedTx.auditId}]
                 </div>
-                <div className="text-[11px] text-ink-secondary">
+                <div className="mt-0.5 text-xs text-ink-secondary">
                   {formatDateTime(selectedTx.timestamp, lang)}
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedTx(null)}
-                className="border border-border-strong bg-canvas px-2.5 py-1 font-bold hover:bg-subheader"
+                onClick={closeTxModal}
+                className="border border-border-strong bg-canvas px-3 py-1 font-bold hover:bg-subheader"
               >
                 [X]
               </button>
@@ -382,14 +394,14 @@ export default function OperatorTransactionsTab({ onInspectTarget, lang }) {
 
             {selectedTx.type === 'AUCTION' && selectedTx.detail && (
               <div className="mt-4 space-y-4">
-                <div className="flex items-start gap-3 border border-border-subtle bg-canvas p-3">
+                <div className="flex items-start gap-4 border border-border-subtle bg-canvas p-4">
                   <ItemSlotCell item={selectedTx.detail.item} size="lg" />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="font-bold text-ink-primary">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="text-sm font-bold text-ink-primary">
                       {selectedTx.detail.item?.displayName || selectedTx.detail.item?.type} x
                       {selectedTx.detail.item?.amount ?? 1}
                     </div>
-                    <div className="text-[11px] text-ink-secondary">
+                    <div className="text-xs text-ink-secondary">
                       Seller: <strong>{selectedTx.detail.seller?.username || 'Unknown'}</strong> |
                       Buyer: <strong>{selectedTx.detail.buyer?.username || '—'}</strong>
                     </div>
@@ -401,7 +413,7 @@ export default function OperatorTransactionsTab({ onInspectTarget, lang }) {
 
                 {Array.isArray(selectedTx.detail.item?.lore) &&
                   selectedTx.detail.item.lore.length > 0 && (
-                    <div className="border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-3 text-[11px] text-[#AAAAAA]">
+                    <div className="border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-3.5 text-xs text-[#AAAAAA]">
                       {selectedTx.detail.item.lore.map((line, i) => (
                         <div key={i}>{line || '\u00A0'}</div>
                       ))}
@@ -411,40 +423,81 @@ export default function OperatorTransactionsTab({ onInspectTarget, lang }) {
             )}
 
             {selectedTx.type === 'TRADE' && selectedTx.detail && (
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {/* Side 1 */}
-                <div className="space-y-2 border border-border-strong bg-canvas p-3">
-                  <div className="border-b border-border-subtle pb-1.5 font-bold text-ink-primary">
-                    [SIDE 1 // {selectedTx.detail.side1?.player?.username || 'Unknown'}]
+              <div className="mt-4 space-y-4">
+                <div className="grid gap-5 lg:grid-cols-2">
+                  {/* Side 1 */}
+                  <div className="space-y-3 border border-border-strong bg-canvas p-4">
+                    <div className="flex items-center justify-between border-b border-border-subtle pb-2">
+                      <span className="font-bold text-ink-primary">
+                        [SIDE 1 // {selectedTx.detail.side1?.player?.username || 'Unknown'}]
+                      </span>
+                      <CurrencyDisplay currency={selectedTx.detail.side1?.currency || 0} compact />
+                    </div>
+                    <div className="flex justify-center overflow-x-auto py-1">
+                      <ChestGrid
+                        items={selectedTx.detail.side1?.items || []}
+                        totalSlots={18}
+                        mode="index"
+                        onSelectItem={(it) => setInspectedTradeItem(it)}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <CurrencyDisplay currency={selectedTx.detail.side1?.currency || 0} compact />
-                  </div>
-                  <div className="overflow-x-auto">
-                    <ChestGrid
-                      items={selectedTx.detail.side1?.items || []}
-                      totalSlots={18}
-                      mode="index"
-                    />
+
+                  {/* Side 2 */}
+                  <div className="space-y-3 border border-border-strong bg-canvas p-4">
+                    <div className="flex items-center justify-between border-b border-border-subtle pb-2">
+                      <span className="font-bold text-ink-primary">
+                        [SIDE 2 // {selectedTx.detail.side2?.player?.username || 'Unknown'}]
+                      </span>
+                      <CurrencyDisplay currency={selectedTx.detail.side2?.currency || 0} compact />
+                    </div>
+                    <div className="flex justify-center overflow-x-auto py-1">
+                      <ChestGrid
+                        items={selectedTx.detail.side2?.items || []}
+                        totalSlots={18}
+                        mode="index"
+                        onSelectItem={(it) => setInspectedTradeItem(it)}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                {/* Side 2 */}
-                <div className="space-y-2 border border-border-strong bg-canvas p-3">
-                  <div className="border-b border-border-subtle pb-1.5 font-bold text-ink-primary">
-                    [SIDE 2 // {selectedTx.detail.side2?.player?.username || 'Unknown'}]
+                {/* Tooltip soi Lore khi bấm vào 1 ô trong ChestGrid */}
+                {inspectedTradeItem ? (
+                  <div className="border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-3.5 text-xs text-white">
+                    <div className="flex items-center justify-between border-b border-white/15 pb-1.5">
+                      <span className="font-bold text-[#55FFFF]">
+                        {inspectedTradeItem.displayName || inspectedTradeItem.type} x
+                        {inspectedTradeItem.amount ?? 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setInspectedTradeItem(null)}
+                        className="text-[#AAAAAA] hover:text-white"
+                      >
+                        [X]
+                      </button>
+                    </div>
+                    <div className="mt-2 space-y-0.5 text-[11px] text-[#AAAAAA]">
+                      {Array.isArray(inspectedTradeItem.lore) &&
+                      inspectedTradeItem.lore.length > 0 ? (
+                        inspectedTradeItem.lore.map((line, i) => (
+                          <div key={i}>{line || '\u00A0'}</div>
+                        ))
+                      ) : (
+                        <div>[NO LORE METADATA]</div>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <CurrencyDisplay currency={selectedTx.detail.side2?.currency || 0} compact />
+                ) : (
+                  <div className="border border-border-subtle bg-canvas px-3 py-2 text-center text-[11px] text-ink-secondary">
+                    [
+                    {lang === 'vi'
+                      ? 'BẤM VÀO Ô VẬT PHẨM TRONG RƯƠNG ĐỂ XEM CHỈ SỐ & LORE CHI TIẾT'
+                      : 'CLICK ANY ITEM SLOT ABOVE TO INSPECT STATS & LORE'}
+                    ]
                   </div>
-                  <div className="overflow-x-auto">
-                    <ChestGrid
-                      items={selectedTx.detail.side2?.items || []}
-                      totalSlots={18}
-                      mode="index"
-                    />
-                  </div>
-                </div>
+                )}
               </div>
             )}
           </div>
