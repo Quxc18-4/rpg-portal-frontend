@@ -14,6 +14,21 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [detailTab, setDetailTab] = useState('INVENTORY');
 
+  const [tradeQuery, setTradeQuery] = useState({
+    q: '',
+    sortBy: 'newest',
+    page: 1,
+    limit: 10,
+  });
+
+  const [auctionQuery, setAuctionQuery] = useState({
+    status: 'ALL',
+    q: '',
+    sortBy: 'newest',
+    page: 1,
+    limit: 10,
+  });
+
   const targetUsername = initialUsername;
 
   const {
@@ -34,12 +49,8 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
   const { data: extraWorldData, loading: extraWorldLoading } = useAsyncData(
     async () => {
       const [quests, rewards] = await Promise.all([
-        typeof operatorApi.inspectPlayerQuests === 'function'
-          ? operatorApi.inspectPlayerQuests(targetUsername).catch(() => null)
-          : Promise.resolve(null),
-        typeof operatorApi.inspectPlayerRewards === 'function'
-          ? operatorApi.inspectPlayerRewards(targetUsername).catch(() => null)
-          : Promise.resolve(null),
+        operatorApi.inspectPlayerQuests(targetUsername).catch(() => null),
+        operatorApi.inspectPlayerRewards(targetUsername).catch(() => null),
       ]);
       return { quests, rewards };
     },
@@ -47,19 +58,27 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
     { immediate: Boolean(targetUsername && inspectData && detailTab === 'WORLD') }
   );
 
-  const { data: marketData, loading: marketLoading } = useAsyncData(
+  const {
+    data: marketData,
+    loading: marketLoading,
+    error: marketError,
+  } = useAsyncData(
     async () => {
-      const [auctions, trades] = await Promise.all([
-        typeof operatorApi.inspectPlayerAuctions === 'function'
-          ? operatorApi.inspectPlayerAuctions(targetUsername, { page: 1, limit: 15 }).catch(() => null)
-          : Promise.resolve(null),
-        typeof operatorApi.inspectPlayerTrades === 'function'
-          ? operatorApi.inspectPlayerTrades(targetUsername, { page: 1, limit: 15 }).catch(() => null)
-          : Promise.resolve(null),
+      const [auctionsRes, tradesRes] = await Promise.all([
+        operatorApi.inspectPlayerAuctions(targetUsername, { page: 1, limit: 50 }),
+        operatorApi.inspectPlayerTrades(targetUsername, {
+          q: tradeQuery.q || undefined,
+          sortBy: tradeQuery.sortBy,
+          page: tradeQuery.page,
+          limit: tradeQuery.limit,
+        }),
       ]);
-      return { auctions, trades };
+      return {
+        auctions: auctionsRes?.data ?? auctionsRes,
+        trades: tradesRes?.data ?? tradesRes,
+      };
     },
-    [targetUsername],
+    [targetUsername, tradeQuery.q, tradeQuery.sortBy, tradeQuery.page, tradeQuery.limit],
     { immediate: Boolean(targetUsername && inspectData && detailTab === 'HISTORY') }
   );
 
@@ -78,7 +97,8 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
     : [];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border border-border-strong bg-surface p-4">
         <div>
           <div className="font-mono text-xs font-bold uppercase text-accent-crimson">
@@ -106,6 +126,7 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
         </div>
       </div>
 
+      {/* Thanh tìm người chơi */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -121,11 +142,11 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="vd: Kuuhaku"
-          className="min-w-[220px] flex-1 border border-border-strong bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-primary"
+          className="min-w-[240px] flex-1 border border-border-strong bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-primary"
         />
         <button
           type="submit"
-          className="border border-border-strong bg-ink-primary px-4 py-1.5 font-bold text-white hover:bg-accent-emerald"
+          className="border border-border-strong bg-ink-primary px-5 py-1.5 font-bold text-white hover:bg-accent-emerald"
         >
           [{lang === 'vi' ? 'TRÍCH XUẤT HỒ SƠ' : 'LOAD DOSSIER'}]
         </button>
@@ -144,31 +165,43 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
       )}
 
       {targetUsername && inspectData && !inspectLoading && (
-        <div className="grid items-start gap-4 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-5">
-            <PlayerDossierCard
-              profile={profile}
-              fallbackUsername={targetUsername}
-              activeSlot={activeSlot}
-              onSelectSlot={(slot) => setSelectedSlot(slot)}
-              onSync={reloadInspect}
-              lang={lang}
-            />
-            <OperatorCommandQueue targetUsername={targetUsername} lang={lang} />
+        <div className="space-y-5">
+          {/* TẦNG 1: Hồ sơ nhân vật (7 cột) + Hàng đợi lệnh (5 cột) */}
+          <div className="grid items-start gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <PlayerDossierCard
+                profile={profile}
+                fallbackUsername={targetUsername}
+                activeSlot={activeSlot}
+                onSelectSlot={(slot) => setSelectedSlot(slot)}
+                onSync={reloadInspect}
+                lang={lang}
+              />
+            </div>
+            <div className="lg:col-span-5">
+              <OperatorCommandQueue targetUsername={targetUsername} lang={lang} />
+            </div>
           </div>
 
-          <div className="space-y-4 lg:col-span-7">
-            <div className="flex flex-wrap items-center gap-1.5 border border-border-strong bg-subheader p-2 font-mono text-xs">
+          {/* TẦNG 2: Không gian soi dữ liệu toàn chiều rộng (100% width, hết bị ép ngang) */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2 border border-border-strong bg-subheader p-2.5 font-mono text-xs">
               {[
                 { id: 'INVENTORY', label: lang === 'vi' ? 'TÚI ĐỒ & KHO PHỤ' : 'INVENTORY & BAGS' },
-                { id: 'WORLD', label: lang === 'vi' ? 'NGHỀ / THÚ / NÔNG TRẠI' : 'WORLD & CROPS' },
-                { id: 'HISTORY', label: lang === 'vi' ? 'GIAO DỊCH & ĐẤU GIÁ' : 'TRADES & AUCTIONS' },
+                {
+                  id: 'WORLD',
+                  label: lang === 'vi' ? 'NGHỀ / THÚ / NÔNG TRẠI' : 'WORLD & CROPS',
+                },
+                {
+                  id: 'HISTORY',
+                  label: lang === 'vi' ? 'GIAO DỊCH & ĐẤU GIÁ' : 'TRADES & AUCTIONS',
+                },
               ].map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setDetailTab(t.id)}
-                  className={`border border-border-strong px-3 py-1.5 font-bold ${
+                  className={`border border-border-strong px-4 py-1.5 font-bold ${
                     detailTab === t.id
                       ? 'bg-ink-primary text-white'
                       : 'bg-surface text-ink-primary hover:bg-canvas'
@@ -205,9 +238,15 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
             {detailTab === 'HISTORY' && (
               <PlayerMarketHistoryPanel
                 tradesList={marketData?.trades?.items || []}
+                tradePagination={marketData?.trades?.pagination || null}
+                tradeQuery={tradeQuery}
+                onTradeQueryChange={setTradeQuery}
                 activeAuctionsList={marketData?.auctions?.active?.items || []}
                 historyAuctionsList={marketData?.auctions?.history?.items || []}
+                auctionQuery={auctionQuery}
+                onAuctionQueryChange={setAuctionQuery}
                 loading={marketLoading}
+                error={marketError}
                 lang={lang}
               />
             )}

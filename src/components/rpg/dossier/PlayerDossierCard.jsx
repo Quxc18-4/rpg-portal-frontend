@@ -15,6 +15,7 @@ export default function PlayerDossierCard({
   const statEntries = Object.entries(rawStats).filter(
     ([, val]) => typeof val === 'number' || typeof val === 'string'
   );
+  const cleanGuildTag = String(profile.guild?.tag || '').trim();
 
   return (
     <div className="space-y-3 border border-border-strong bg-surface p-4 font-mono text-xs">
@@ -40,7 +41,7 @@ export default function PlayerDossierCard({
             typeof profile.adventurerRank === 'object'
               ? profile.adventurerRank?.rank
               : profile.adventurerRank,
-          guildTag: profile.guild?.tag,
+          guildTag: cleanGuildTag || undefined,
           role: profile.role,
         }}
         showUuid
@@ -67,7 +68,8 @@ export default function PlayerDossierCard({
                 to={`/guilds/${profile.guild.id || profile.guild._id}`}
                 className="text-accent-emerald underline"
               >
-                [{profile.guild.tag}] {profile.guild.name}
+                {cleanGuildTag ? `[${cleanGuildTag}] ` : ''}
+                {profile.guild.name}
               </Link>
             ) : (
               'NONE'

@@ -1,107 +1,121 @@
-import { useState, useCallback } from 'react';
-import { resolveMinecraftColor } from '../../config/minecraftColors';
-import MinecraftTooltip from './MinecraftTooltip';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
-function getCompactMaterialLabel(type = '') {
-  const clean = String(type).replace(/^minecraft:/i, '').toUpperCase();
-  if (!clean) return 'ITEM';
-  const words = clean.split('_').filter(Boolean);
-  if (words.length === 1) return words[0].slice(0, 6);
-  return words
-    .slice(0, 2)
-    .map((w) => w.slice(0, 3))
-    .join('.');
+const SIZE_CLASSES = {
+  sm: 'h-10 w-10 text-[10px]',
+  md: 'h-12 w-12 text-[11px]',
+  lg: 'h-14 w-14 text-xs',
+};
+
+function abbreviateMaterial(type) {
+  const clean = String(type || '')
+    .replace(/^minecraft:/i, '')
+    .trim();
+  if (!clean) return '';
+  const parts = clean.split('_').filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0].slice(0, 3)}.${parts[1].slice(0, 3)}`.toUpperCase();
+  }
+  return clean.slice(0, 7).toUpperCase();
 }
 
 export default function ItemSlotCell({
   item = null,
-  slotIndex = null,
-  selected = false,
   size = 'md',
   onClick,
+  showTooltip = true,
+  className = '',
 }) {
-  const [hoverPos, setHoverPos] = useState(null);
+  const [hovered, setHovered] = useState(false);
+  const [pointer, setPointer] = useState({ x: 0, y: 0 });
+  const [coords, setCoords] = useState({ left: -9999, top: -9999 });
+  const tooltipRef = useRef(null);
 
-  const sizeClass =
-    size === 'sm' ? 'h-9 w-9' : size === 'lg' ? 'h-14 w-14' : 'h-12 w-12';
+  const hasItem = Boolean(item && (item.type || item.displayName));
+  const amount = Number(item?.amount ?? 1);
+  const shortCode = hasItem ? abbreviateMaterial(item.type || item.displayName) : '';
 
-  const handleMouseMove = useCallback((e) => {
-    const tooltipWidth = 330;
-    const tooltipHeight = 260;
+  useLayoutEffect(() => {
+    if (!hovered || !hasItem || !showTooltip || !tooltipRef.current) return;
+
+    const rect = tooltipRef.current.getBoundingClientRect();
+    const pad = 12;
     const offset = 14;
 
-    let x = e.clientX + offset;
-    let y = e.clientY + offset;
-
-    if (x + tooltipWidth > window.innerWidth) {
-      x = Math.max(8, e.clientX - tooltipWidth - offset);
+    let left = pointer.x + offset;
+    if (left + rect.width > window.innerWidth - pad) {
+      left = pointer.x - rect.width - offset;
     }
-    if (y + tooltipHeight > window.innerHeight) {
-      y = Math.max(8, window.innerHeight - tooltipHeight - 8);
+    left = Math.max(pad, Math.min(left, window.innerWidth - rect.width - pad));
+
+    let top = pointer.y + offset;
+    if (top + rect.height > window.innerHeight - pad) {
+      top = pointer.y - rect.height - offset;
     }
+    top = Math.max(pad, Math.min(top, window.innerHeight - rect.height - pad));
 
-    setHoverPos({ x, y });
-  }, []);
+    setCoords({ left, top });
+  }, [hovered, hasItem, showTooltip, pointer.x, pointer.y]);
 
-  const handleMouseLeave = useCallback(() => {
-    setHoverPos(null);
-  }, []);
-
-  const rarityColor = item ? resolveMinecraftColor(item.color, '#FFFFFF') : null;
+  const handleMouseMove = (e) => {
+    setPointer({ x: e.clientX, y: e.clientY });
+  };
 
   return (
     <>
-      <div
-        role={onClick ? 'button' : undefined}
-        tabIndex={onClick ? 0 : undefined}
-        onClick={onClick && item ? () => onClick(item) : undefined}
-        onKeyDown={
-          onClick && item
-            ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onClick(item);
-                }
-              }
-            : undefined
-        }
-        onMouseMove={item ? handleMouseMove : undefined}
-        onMouseLeave={item ? handleMouseLeave : undefined}
-        className={`relative flex select-none flex-col items-center justify-center border-t-2 border-l-2 border-b-2 border-r-2 border-t-mc-slot-dark border-l-mc-slot-dark border-b-mc-slot-light border-r-mc-slot-light bg-mc-slot ${sizeClass} ${
-          item && onClick ? 'cursor-pointer hover:brightness-105' : ''
-        } ${selected ? 'outline-2 outline-offset-0 outline-[#FFFF55]' : ''}`}
+      <button
+        type="button"
+        onClick={onClick}
+        onMouseEnter={(e) => {
+          setPointer({ x: e.clientX, y: e.clientY });
+          setHovered(true);
+        }}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => setHovered(false)}
+        className={`relative flex shrink-0 select-none flex-col items-center justify-center border border-[#373737] bg-[#8B8B8B] font-mono shadow-[inset_2px_2px_0_#373737,inset_-2px_-2px_0_#FFFFFF] ${
+          SIZE_CLASSES[size] || SIZE_CLASSES.md
+        } ${hasItem ? 'cursor-pointer hover:brightness-110' : 'cursor-default'} ${className}`}
       >
-        {item ? (
+        {hasItem && (
           <>
-            {/* Vạch màu phân cấp độ hiếm trên đỉnh ô */}
-            <span
-              style={{ backgroundColor: rarityColor }}
-              className="absolute top-0 left-0 right-0 h-[3px]"
-            />
-
-            {/* Mã rút gọn vật phẩm */}
-            <span
-              style={{ color: rarityColor }}
-              className="px-0.5 text-center font-mono text-[10px] font-bold leading-tight tracking-tighter [text-shadow:1px_1px_0_#141416]"
-            >
-              {getCompactMaterialLabel(item.type)}
+            <span className="max-w-full truncate px-0.5 font-bold leading-none text-white drop-shadow-[1px_1px_0_#000]">
+              {shortCode}
             </span>
-
-            {/* Số lượng stack góc dưới phải kiểu Minecraft */}
-            {Number(item.amount) > 1 && (
-              <span className="absolute right-0.5 bottom-0 font-mono text-[11px] font-bold leading-none text-white tabular-nums [text-shadow:1px_1px_0_#141416]">
-                {item.amount}
+            {amount > 1 && (
+              <span className="absolute bottom-0.5 right-1 text-[10px] font-bold leading-none text-white drop-shadow-[1px_1px_0_#000]">
+                {amount}
               </span>
             )}
           </>
-        ) : (
-          slotIndex !== null && (
-            <span className="font-mono text-[9px] text-[#555555]">{slotIndex}</span>
-          )
         )}
-      </div>
+      </button>
 
-      {item && hoverPos && <MinecraftTooltip item={item} position={hoverPos} />}
+      {hovered &&
+        hasItem &&
+        showTooltip &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={tooltipRef}
+            style={{ left: `${coords.left}px`, top: `${coords.top}px` }}
+            className="pointer-events-none fixed z-[9999] max-h-[82vh] w-80 overflow-y-auto border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-3 font-mono text-xs text-white shadow-2xl"
+          >
+            <div className="font-bold text-[#55FFFF]">
+              {item.displayName || item.type} {amount > 1 ? `x${amount}` : ''}
+            </div>
+            {item.type && (
+              <div className="mt-0.5 text-[10px] text-[#55FF55]">ID: {item.type}</div>
+            )}
+            {Array.isArray(item.lore) && item.lore.length > 0 && (
+              <div className="mt-2 space-y-0.5 border-t border-white/15 pt-1.5 text-[11px] leading-snug text-[#AAAAAA]">
+                {item.lore.map((line, idx) => (
+                  <div key={idx}>{line || '\u00A0'}</div>
+                ))}
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }

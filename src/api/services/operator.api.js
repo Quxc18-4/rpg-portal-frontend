@@ -1,4 +1,3 @@
-// Ví dụ nếu nằm ở src/api/client/axiosClient.js hoặc src/api/http/axiosClient.js:
 import axiosClient from '../client/axiosClient';
 
 export const operatorApi = {
@@ -36,8 +35,14 @@ export const operatorApi = {
     axiosClient.get(`/operator/players/${encodeURIComponent(username)}/jobs`),
   inspectPlayerMounts: (username) =>
     axiosClient.get(`/operator/players/${encodeURIComponent(username)}/mounts`),
+  inspectPlayerCrops: (username) =>
+    axiosClient.get(`/operator/players/${encodeURIComponent(username)}/crops`),
   inspectPlayerWaystones: (username) =>
     axiosClient.get(`/operator/players/${encodeURIComponent(username)}/waystones`),
+  inspectPlayerQuests: (username) =>
+    axiosClient.get(`/operator/players/${encodeURIComponent(username)}/quests`),
+  inspectPlayerRewards: (username) =>
+    axiosClient.get(`/operator/players/${encodeURIComponent(username)}/rewards`),
   inspectPlayerAuctions: (username, params) =>
     axiosClient.get(`/operator/players/${encodeURIComponent(username)}/auctions`, { params }),
   inspectPlayerTrades: (username, params) =>
