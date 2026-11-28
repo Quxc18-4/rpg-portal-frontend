@@ -1,24 +1,28 @@
-import { useLanguage } from '../../hooks/useLanguage';
-
 export default function DataTable({
   columns = [],
   rows = [],
-  rowKey = 'id',
+  rowKey,
   loading = false,
-  emptyText,
-  onRowClick,
+  emptyText = '[KHÔNG CÓ DỮ LIỆU]',
 }) {
-  const { lang } = useLanguage();
-
   return (
     <div className="w-full overflow-x-auto border border-border-strong bg-surface">
-      <table className="w-full border-collapse text-left text-xs">
+      <table className="w-full table-fixed border-collapse font-mono text-xs">
+        <colgroup>
+          {columns.map((col, idx) => (
+            <col
+              key={col.key || idx}
+              style={col.width ? { width: col.width } : undefined}
+              className={col.colClassName || ''}
+            />
+          ))}
+        </colgroup>
         <thead>
-          <tr className="border-b border-border-strong bg-subheader font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-primary">
-            {columns.map((col) => (
+          <tr className="border-b border-border-strong bg-subheader text-ink-primary">
+            {columns.map((col, idx) => (
               <th
-                key={col.key}
-                className={`border-r border-border-subtle px-3 py-2.5 last:border-r-0 ${
+                key={col.key || idx}
+                className={`border-r border-border-subtle px-3 py-2.5 font-bold uppercase last:border-r-0 ${
                   col.align === 'right'
                     ? 'text-right'
                     : col.align === 'center'
@@ -31,41 +35,37 @@ export default function DataTable({
             ))}
           </tr>
         </thead>
-
-        <tbody className="divide-y divide-border-subtle">
+        <tbody>
           {loading ? (
             <tr>
               <td
-                colSpan={columns.length}
-                className="px-4 py-8 text-center font-mono text-xs text-ink-secondary"
+                colSpan={Math.max(1, columns.length)}
+                className="px-4 py-8 text-center text-ink-secondary"
               >
-                [{lang === 'vi' ? 'ĐANG TẢI DỮ LIỆU...' : 'LOADING DATA...'}]
+                [ĐANG TẢI DỮ LIỆU...]
               </td>
             </tr>
           ) : rows.length === 0 ? (
             <tr>
               <td
-                colSpan={columns.length}
-                className="px-4 py-8 text-center font-mono text-xs text-ink-secondary"
+                colSpan={Math.max(1, columns.length)}
+                className="px-4 py-8 text-center text-ink-secondary"
               >
-                [{emptyText || (lang === 'vi' ? 'KHÔNG CÓ DỮ LIỆU' : 'NO RECORDS FOUND')}]
+                {emptyText}
               </td>
             </tr>
           ) : (
-            rows.map((row, rowIndex) => {
-              const key = typeof rowKey === 'function' ? rowKey(row, rowIndex) : row[rowKey] ?? rowIndex;
+            rows.map((row, rIdx) => {
+              const key = typeof rowKey === 'function' ? rowKey(row, rIdx) : rIdx;
               return (
                 <tr
                   key={key}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={`bg-surface transition-colors hover:bg-canvas ${
-                    onRowClick ? 'cursor-pointer' : ''
-                  }`}
+                  className="border-b border-border-subtle odd:bg-surface even:bg-canvas/50 hover:bg-subheader/60 last:border-b-0"
                 >
-                  {columns.map((col) => (
+                  {columns.map((col, cIdx) => (
                     <td
-                      key={col.key}
-                      className={`border-r border-border-subtle px-3 py-2.5 align-middle last:border-r-0 ${
+                      key={col.key || cIdx}
+                      className={`break-words border-r border-border-subtle px-3 py-2.5 align-top last:border-r-0 ${
                         col.align === 'right'
                           ? 'text-right'
                           : col.align === 'center'
@@ -73,7 +73,7 @@ export default function DataTable({
                           : 'text-left'
                       } ${col.cellClassName || ''}`}
                     >
-                      {col.render ? col.render(row, rowIndex) : row[col.key] ?? '—'}
+                      {typeof col.render === 'function' ? col.render(row, rIdx) : row?.[col.key]}
                     </td>
                   ))}
                 </tr>

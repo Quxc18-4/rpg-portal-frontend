@@ -52,10 +52,6 @@ export default function PlayerInventoryViewer({
     if (it && it.slot !== undefined) slotItemMap.set(Number(it.slot), it);
   });
 
-  const mainCount = vanillaInventory.filter((it) => Number(it.slot) >= 9 && Number(it.slot) <= 35).length;
-  const hotbarCount = vanillaInventory.filter((it) => Number(it.slot) >= 0 && Number(it.slot) <= 8).length;
-  const equippedCount = EQUIPMENT_SLOTS.filter((eq) => slotItemMap.has(eq.slot)).length;
-
   const anyBackpackOpen = backpacks.some((b, idx) => Boolean(openBackpacks[b.bagUuid || idx]));
 
   const handleSearchSubmit = async (e) => {
@@ -159,84 +155,55 @@ export default function PlayerInventoryViewer({
         </div>
       )}
 
-      {/* Hàng 1: Trang bị & Tay phụ (trái) + Tóm tắt sức chứa kho (phải) */}
-      <div className="grid gap-4 lg:grid-cols-12 font-mono text-xs">
-        <div className="border border-border-subtle bg-canvas p-3 lg:col-span-6">
-          <div className="mb-2 text-[11px] font-bold uppercase text-ink-secondary">
-            [{lang === 'vi' ? 'TRANG BỊ & TAY PHỤ (ARMOR / OFFHAND)' : 'EQUIPPED ARMOR & OFFHAND'}]
+      {/* Khối kho chính: Túi đồ (27 ô) + Hotbar (9 ô) bên trái, Trang bị & Tay phụ bên phải */}
+      <div className="flex flex-wrap items-start gap-6 overflow-x-auto">
+        <div className="space-y-4">
+          <ChestGrid
+            title={lang === 'vi' ? 'TÚI ĐỒ CHÍNH (27 Ô)' : 'MAIN INVENTORY (27 SLOTS)'}
+            items={vanillaInventory}
+            slotIndices={MAIN_INVENTORY_SLOTS}
+            mode="slot"
+            onSelectItem={(it) => setInspectedItem(it)}
+          />
+          <ChestGrid
+            title={lang === 'vi' ? 'THANH PHÍM TẮT (9 Ô)' : 'HOTBAR (9 SLOTS)'}
+            items={vanillaInventory}
+            slotIndices={HOTBAR_SLOTS}
+            mode="slot"
+            onSelectItem={(it) => setInspectedItem(it)}
+          />
+        </div>
+
+        <div className="border border-border-strong bg-canvas p-3 font-mono text-xs">
+          <div className="mb-2.5 border-b border-border-subtle pb-1.5 text-[11px] font-bold uppercase text-ink-primary">
+            [{lang === 'vi' ? 'TRANG BỊ & TAY PHỤ' : 'ARMOR & OFFHAND'}]
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="space-y-2">
             {EQUIPMENT_SLOTS.map((eq) => {
               const eqItem = slotItemMap.get(eq.slot) || null;
               return (
-                <div key={eq.slot} className="flex flex-col items-center gap-1">
+                <div key={eq.slot} className="flex items-center gap-2.5">
                   <ItemSlotCell
                     item={eqItem}
                     size="md"
                     onClick={eqItem ? () => setInspectedItem(eqItem) : undefined}
                   />
-                  <span className="text-[10px] font-bold text-ink-secondary">
-                    {lang === 'vi' ? eq.labelVi : eq.labelEn}
-                  </span>
+                  <div className="min-w-[96px]">
+                    <div className="text-[10px] font-bold text-ink-secondary">
+                      {lang === 'vi' ? eq.labelVi : eq.labelEn}
+                    </div>
+                    <div className="truncate text-[11px] font-semibold text-ink-primary">
+                      {eqItem ? eqItem.displayName || eqItem.type : '—'}
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
         </div>
-
-        <div className="flex flex-col justify-between border border-border-subtle bg-canvas p-3 lg:col-span-6 tabular-nums">
-          <div className="mb-2 text-[11px] font-bold uppercase text-ink-secondary">
-            [{lang === 'vi' ? 'TỔNG QUAN SỨC CHỨA KHO' : 'STORAGE CAPACITY OVERVIEW'}]
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <div className="border border-border-subtle bg-surface px-2.5 py-1.5">
-              <span className="text-ink-secondary">EQUIPPED:</span>{' '}
-              <strong className="text-ink-primary">{equippedCount}/5</strong>
-            </div>
-            <div className="border border-border-subtle bg-surface px-2.5 py-1.5">
-              <span className="text-ink-secondary">MAIN + HOTBAR:</span>{' '}
-              <strong className="text-ink-primary">{mainCount + hotbarCount}/36</strong>
-            </div>
-            <div className="border border-border-subtle bg-surface px-2.5 py-1.5">
-              <span className="text-ink-secondary">ENDER CHEST:</span>{' '}
-              <strong className="text-ink-primary">{enderChest.length}/27</strong>
-            </div>
-            <div className="border border-border-subtle bg-surface px-2.5 py-1.5">
-              <span className="text-ink-secondary">BACKPACKS:</span>{' '}
-              <strong className="text-ink-primary">{backpacks.length} BAGS</strong>
-            </div>
-          </div>
-        </div>
       </div>
 
-      {/* Hàng 2: Túi đồ chính & Thanh phím tắt xếp tách biệt theo chiều dọc */}
-      <div className="space-y-4">
-        <div className="overflow-x-auto">
-          <div className="min-w-[460px]">
-            <ChestGrid
-              title={lang === 'vi' ? 'TÚI ĐỒ CHÍNH (27 Ô)' : 'MAIN INVENTORY (27 SLOTS)'}
-              items={vanillaInventory}
-              slotIndices={MAIN_INVENTORY_SLOTS}
-              mode="slot"
-              onSelectItem={(it) => setInspectedItem(it)}
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <div className="min-w-[460px]">
-            <ChestGrid
-              title={lang === 'vi' ? 'THANH PHÍM TẮT (9 Ô)' : 'HOTBAR (9 SLOTS)'}
-              items={vanillaInventory}
-              slotIndices={HOTBAR_SLOTS}
-              mode="slot"
-              onSelectItem={(it) => setInspectedItem(it)}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Hàng 3: Ender Chest */}
+      {/* Ender Chest */}
       <div className="border border-border-strong bg-canvas p-3 font-mono text-xs">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -264,19 +231,17 @@ export default function PlayerInventoryViewer({
 
         {showEnderChest && (
           <div className="mt-3 overflow-x-auto border-t border-border-subtle pt-3">
-            <div className="min-w-[460px]">
-              <ChestGrid
-                items={enderChest}
-                totalSlots={27}
-                mode="slot"
-                onSelectItem={(it) => setInspectedItem(it)}
-              />
-            </div>
+            <ChestGrid
+              items={enderChest}
+              totalSlots={27}
+              mode="slot"
+              onSelectItem={(it) => setInspectedItem(it)}
+            />
           </div>
         )}
       </div>
 
-      {/* Hàng 4: Backpacks */}
+      {/* Backpacks */}
       <div className="space-y-2 border border-border-strong bg-canvas p-3 font-mono text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold uppercase text-ink-primary">
@@ -358,14 +323,12 @@ export default function PlayerInventoryViewer({
 
                   {isOpen && (
                     <div className="mt-3 overflow-x-auto border-t border-border-subtle pt-3">
-                      <div className="min-w-[460px]">
-                        <ChestGrid
-                          items={bagItems}
-                          totalSlots={inferredTotalSlots}
-                          mode="slot"
-                          onSelectItem={(it) => setInspectedItem(it)}
-                        />
-                      </div>
+                      <ChestGrid
+                        items={bagItems}
+                        totalSlots={inferredTotalSlots}
+                        mode="slot"
+                        onSelectItem={(it) => setInspectedItem(it)}
+                      />
                     </div>
                   )}
                 </div>

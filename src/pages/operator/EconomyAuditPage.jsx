@@ -100,10 +100,14 @@ export default function EconomyAuditPage() {
     : Array.isArray(licensesData?.licenses)
     ? licensesData.licenses
     : [];
-  const licensePagination = licensesData?.pagination || {
-    page: licensePage,
-    totalPages: 1,
-    total: licensesList.length,
+  const rawLicensePage = licensesData?.pagination || {};
+  const licensePagination = {
+    page: rawLicensePage.page || licensePage,
+    totalPages: Math.max(
+      1,
+      Number(rawLicensePage.pages ?? rawLicensePage.totalPages ?? 1)
+    ),
+    total: Number(rawLicensePage.total ?? licensesList.length),
   };
 
   const scanColumns = [
@@ -230,36 +234,89 @@ export default function EconomyAuditPage() {
 
   const licenseColumns = [
     {
-      key: 'license',
-      header: lang === 'vi' ? 'GIẤY PHÉP ĐỘC QUYỀN' : 'LICENSE POOL',
-      render: (row) => (
-        <div className="font-mono text-xs">
-          <div className="font-bold text-ink-primary">{row.displayName || row.itemId}</div>
-          <div className="text-[11px] text-ink-secondary">
-            {lang === 'vi' ? 'Chủ sở hữu: ' : 'Holder: '}
-            <strong>{row.currentHolder?.username || row.ownerUsername || 'NONE'}</strong>
-          </div>
+        key: 'license',
+        width: '34%',
+        header: lang === 'vi' ? 'GIẤY PHÉP ĐỘC QUYỀN' : 'EXCLUSIVE LICENSE',
+        render: (row) => (
+        <div className="space-y-1">
+            <div className="font-bold text-ink-primary">{row.itemName || row.itemId}</div>
+            <div className="text-[10px] text-ink-secondary">{row.itemId}</div>
+            <div className="flex flex-wrap gap-1 pt-0.5">
+            {row.isHotRace && <StatusTag label="HOT RACE" variant="amber" />}
+            <StatusTag
+                label={row.isOpen !== false ? (lang === 'vi' ? 'MỞ CƯỢC' : 'OPEN') : 'CLOSED'}
+                variant={row.isOpen !== false ? 'emerald' : 'neutral'}
+            />
+            </div>
         </div>
-      ),
+        ),
     },
     {
-      key: 'status',
-      header: lang === 'vi' ? 'TRẠNG THÁI' : 'STATUS',
-      align: 'center',
-      render: (row) => (
-        <StatusTag
-          label={row.status || (row.currentHolder ? 'ACTIVE' : 'OPEN')}
-          variant={row.currentHolder ? 'emerald' : 'neutral'}
-        />
-      ),
+        key: 'holders',
+        width: '38%',
+        header: lang === 'vi' ? 'CHỦ SỞ HỮU & TOP GÓP VỐN' : 'HOLDERS & CONTRIBUTORS',
+        render: (row) => {
+        const holders = Array.isArray(row.holders) ? row.holders : [];
+        const topList = Array.isArray(row.topContributors) ? row.topContributors : [];
+        return (
+            <div className="space-y-1 text-[11px]">
+            {holders.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                <span className="text-ink-secondary">
+                    {lang === 'vi' ? 'Đã nhận' : 'Holders'}:
+                </span>
+                {holders.map((h) => (
+                    <StatusTag
+                    key={h.username}
+                    label={`${h.username} (x${h.count ?? 1})`}
+                    variant="emerald"
+                    />
+                ))}
+                </div>
+            )}
+            {topList.length > 0 ? (
+                topList.slice(0, 2).map((c) => (
+                <div key={c.username} className="flex items-center justify-between gap-2">
+                    <strong className="text-ink-primary">{c.username}</strong>
+                    <span className="tabular-nums text-ink-secondary">
+                    {Number(c.contributed || 0).toLocaleString()}/
+                    {Number(row.requiredAmount || 0).toLocaleString()} ({c.percent ?? 0}%)
+                    </span>
+                </div>
+                ))
+            ) : holders.length === 0 ? (
+                <span className="text-ink-secondary">NONE</span>
+            ) : null}
+            </div>
+        );
+        },
     },
     {
-      key: 'pool',
-      header: lang === 'vi' ? 'TỔNG CƯỢC' : 'TOTAL POOL',
-      align: 'right',
-      render: (row) => <CurrencyDisplay currency={row.totalPool || 0} compact />,
+        key: 'progress',
+        width: '28%',
+        align: 'right',
+        header: lang === 'vi' ? 'TIẾN ĐỘ VÒNG HIỆN TẠI' : 'ROUND PROGRESS',
+        render: (row) => {
+        const req = Number(row.requiredAmount || 0);
+        const total = Number(row.totalContributed || 0);
+        const leadPct = Math.min(100, Math.max(0, Number(row.leadPercent ?? row.progressPercent ?? 0)));
+        return (
+            <div className="space-y-1 tabular-nums text-[11px]">
+            <div>
+                {lang === 'vi' ? 'Mốc' : 'Target'}: <strong>{req.toLocaleString()}</strong>
+            </div>
+            <div>
+                {lang === 'vi' ? 'Tổng góp' : 'Total'}:{' '}
+                <strong className="text-accent-emerald">{total.toLocaleString()}</strong>
+            </div>
+            <div className="ml-auto h-2 w-28 border border-border-strong bg-canvas">
+                <div className="h-full bg-accent-emerald" style={{ width: `${leadPct}%` }} />
+            </div>
+            </div>
+        );
+        },
     },
-  ];
+    ];
 
   const tabs = [
     {
@@ -423,8 +480,8 @@ export default function EconomyAuditPage() {
                 className="border border-border-strong bg-canvas px-2 py-1 text-xs font-semibold"
               >
                 <option value="">ALL STATUS</option>
-                <option value="ACTIVE">ACTIVE</option>
                 <option value="OPEN">OPEN</option>
+                <option value="CLOSED">CLOSED</option>
               </select>
               <button
                 type="submit"
