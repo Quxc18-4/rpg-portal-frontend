@@ -36,4 +36,11 @@ export const marketApi = {
   placeLicenseBet(itemId, payload) {
     return axiosClient.post(`/market/licenses/${encodeURIComponent(itemId)}/bets`, payload);
   },
+  getNpcLookupAccess() {
+    return axiosClient.get('/market/npc-lookup/access');
+  },
+
+  searchNpcItems(params = {}) {
+    return axiosClient.get('/market/npc-lookup', { params });
+  },
 };

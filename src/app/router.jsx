@@ -4,6 +4,7 @@ import ProtectedRoute from '../layouts/ProtectedRoute';
 import LoginPage from '../pages/auth/LoginPage';
 import AuctionMarketPage from '../pages/market/AuctionMarketPage';
 import LicenseMarketPage from '../pages/market/LicenseMarketPage';
+import NpcLookupPage from '../pages/market/NpcLookupPage';
 import TradeHistoryPage from '../pages/market/TradeHistoryPage';
 import GuildDirectoryPage from '../pages/guild/GuildDirectoryPage';
 import GuildDetailPage from '../pages/guild/GuildDetailPage';
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
       { path: 'login', element: <LoginPage /> },
       { path: 'market', element: <AuctionMarketPage /> },
       { path: 'market/licenses', element: <LicenseMarketPage /> },
+      { path: 'market/npc-lookup', element: <NpcLookupPage /> },
       { path: 'guilds', element: <GuildDirectoryPage /> },
       {
         path: 'guilds/me',

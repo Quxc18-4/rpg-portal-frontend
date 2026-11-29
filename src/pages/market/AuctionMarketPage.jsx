@@ -241,6 +241,13 @@ export default function AuctionMarketPage() {
           >
             {lang === 'vi' ? 'GIẤY PHÉP KINH DOANH >' : 'TRADE LICENSES >'}
           </Link>
+
+          <Link
+            to="/market/npc-lookup"
+            className="border border-border-strong bg-subheader px-3 py-1.5 font-semibold text-accent-amber hover:bg-canvas"
+          >
+            [VIP // {lang === 'vi' ? 'TRA CỨU NPC' : 'NPC LOCATOR'}]
+          </Link>
         </div>
       </div>
 
