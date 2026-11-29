@@ -17,6 +17,7 @@ export default function NpcLookupPage() {
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [shopScope, setShopScope] = useState('ALL'); // 'ALL' | 'SYSTEM' | 'PLAYER'
   const [copiedKey, setCopiedKey] = useState('');
+  const isStaff = user?.role === 'ADMIN' || user?.role === 'MODERATOR';
 
   const {
     data: accessData,
@@ -223,8 +224,8 @@ export default function NpcLookupPage() {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder={
                 lang === 'vi'
-                  ? 'Nhập tên vật phẩm (có/không dấu) hoặc rpg_item_id (tối thiểu 2 ký tự)...'
-                  : 'Item name or rpg_item_id (min 2 chars)...'
+                  ? 'Nhập tên vật phẩm cần tìm (có/không dấu, tối thiểu 2 ký tự)...'
+                  : 'Search item name (min 2 chars)...'
               }
               className="min-w-[260px] flex-1 border border-border-strong bg-canvas px-3 py-1.5 text-xs text-ink-primary"
             />
@@ -304,17 +305,19 @@ export default function NpcLookupPage() {
                           <div className="space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-sans text-base font-bold text-ink-primary">
-                                {item.displayName || item.itemId}
+                                {item.displayName || 'Unknown Item'}
                               </span>
-                              <StatusTag label={item.material} variant="neutral" />
                               <StatusTag
                                 label={`${item.sellers.length} NPC`}
                                 variant="emerald"
                               />
                             </div>
-                            <div className="text-[11px] text-ink-secondary">
-                              ID: <strong>{item.itemId}</strong>
-                            </div>
+
+                            {isStaff && (
+                              <div className="text-[11px] text-ink-secondary">
+                                [STAFF] ID: <strong>{item.itemId}</strong> • {item.material}
+                              </div>
+                            )}
 
                             {Array.isArray(item.lore) && item.lore.length > 0 && (
                               <div className="mt-2 max-w-2xl border border-mc-tooltip-border bg-mc-tooltip-bg p-2.5 text-[11px] text-[#AAAAAA]">
