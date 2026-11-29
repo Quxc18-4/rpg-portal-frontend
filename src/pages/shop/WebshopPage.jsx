@@ -43,7 +43,6 @@ export default function WebshopPage() {
   const [buyingGoldVip, setBuyingGoldVip] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', text }
   const [activeQrOrder, setActiveQrOrder] = useState(null);
-  const [adminStatusFilter, setAdminStatusFilter] = useState('PENDING');
 
   const isAdmin = user?.role === 'ADMIN';
 
@@ -67,23 +66,8 @@ export default function WebshopPage() {
     immediate: isAuthenticated,
   });
 
-  const {
-    data: adminOrdersData,
-    loading: adminOrdersLoading,
-    reload: reloadAdminOrders,
-  } = useAsyncData(
-    () =>
-      shopApi.getAllOrdersAdmin({
-        status: adminStatusFilter || undefined,
-        limit: 50,
-      }),
-    [isAdmin, adminStatusFilter],
-    { immediate: isAdmin }
-  );
-
   const packages = Array.isArray(packagesData) ? packagesData : [];
   const myOrders = Array.isArray(myOrdersData) ? myOrdersData : [];
-  const adminOrders = Array.isArray(adminOrdersData) ? adminOrdersData : [];
 
   const getQtyForPkg = (pkg) => {
     if (pkg.type !== 'ITEM') return 1;
@@ -104,7 +88,6 @@ export default function WebshopPage() {
       const created = res?.data ?? res;
       setActiveQrOrder(created);
       await reloadMyOrders();
-      if (isAdmin) await reloadAdminOrders();
     } catch (err) {
       setFeedback({ type: 'error', text: translateShopError(err, lang) });
     } finally {
@@ -135,11 +118,7 @@ export default function WebshopPage() {
   };
 
   const handleOrderUpdated = async (updatedOrder) => {
-    await Promise.all([
-      reloadMyOrders(),
-      reloadVipAccess(),
-      isAdmin ? reloadAdminOrders() : Promise.resolve(),
-    ]);
+    await Promise.all([reloadMyOrders(), reloadVipAccess()]);
     if (updatedOrder && activeQrOrder?.orderCode === updatedOrder.orderCode) {
       setActiveQrOrder(updatedOrder);
     }
@@ -230,66 +209,6 @@ export default function WebshopPage() {
     },
   ];
 
-  const adminOrderColumns = [
-    {
-      key: 'orderCode',
-      header: lang === 'vi' ? 'MÃ ĐƠN // NGƯỜI MUA' : 'ORDER // PLAYER',
-      render: (row) => (
-        <div className="space-y-0.5 font-mono text-xs">
-          <div className="font-bold text-ink-primary">{row.orderCode}</div>
-          <div className="text-[11px] text-accent-emerald">{row.username}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'packageName',
-      header: lang === 'vi' ? 'GÓI // SỐ LƯỢNG' : 'PACKAGE // QTY',
-      render: (row) => (
-        <div className="font-mono text-xs">
-          <div className="font-bold text-ink-primary">{row.packageName}</div>
-          <div className="text-[11px] text-ink-secondary">
-            x{row.quantity || 1} • {formatDateTime(row.createdAt, lang)}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'amountVnd',
-      align: 'right',
-      header: lang === 'vi' ? 'GIÁ TRỊ' : 'VALUE',
-      render: (row) => (
-        <span className="font-mono text-xs font-bold tabular-nums">
-          {formatVnd(row.amountVnd)}
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      align: 'right',
-      header: lang === 'vi' ? 'TRẠNG THÁI // DUYỆT' : 'STATUS // APPROVE',
-      render: (row) => {
-        const isPaid = String(row.status || '').toUpperCase() === 'PAID';
-        if (isPaid) {
-          return (
-            <div className="flex flex-col items-end gap-1 font-mono text-xs">
-              <StatusTag label={`PAID (${row.approvedBy || 'SYSTEM'})`} variant="emerald" />
-            </div>
-          );
-        }
-
-        return (
-          <button
-            type="button"
-            onClick={() => setActiveQrOrder(row)}
-            className="border border-border-strong bg-accent-amber px-2.5 py-1 font-mono text-[11px] font-bold text-white hover:bg-ink-primary"
-          >
-            {lang === 'vi' ? '[KIỂM TRA & DUYỆT]' : '[INSPECT & APPROVE]'}
-          </button>
-        );
-      },
-    },
-  ];
-
   return (
     <div className="space-y-5">
       {/* Header Webshop */}
@@ -321,6 +240,15 @@ export default function WebshopPage() {
                 {formatDateTime(vipAccess.vipExpiresAt, lang)}
               </strong>
             </div>
+          )}
+
+          {isAdmin && (
+            <Link
+              to="/operator/shop-orders"
+              className="border border-border-strong bg-accent-crimson px-3 py-1.5 font-bold text-white hover:bg-ink-primary"
+            >
+              [{lang === 'vi' ? 'DOANH THU & DUYỆT ĐƠN >' : 'REVENUE & APPROVALS >'}]
+            </Link>
           )}
 
           <Link
@@ -518,47 +446,6 @@ export default function WebshopPage() {
             rows={myOrders}
             rowKey={(row, idx) => row.orderCode || idx}
             loading={myOrdersLoading}
-          />
-        </div>
-      )}
-
-      {/* Bảng đối soát & duyệt đơn dành cho Admin */}
-      {isAdmin && (
-        <div className="space-y-2.5 border-t-2 border-border-strong pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-subheader px-4 py-2.5 font-mono text-xs">
-            <div className="flex items-center gap-2">
-              <StatusTag label="ADMIN LEDGER" variant="crimson" />
-              <span className="font-bold uppercase text-ink-primary">
-                [QUẢN LÝ &amp; DUYỆT ĐƠN NẠP TOÀN SERVER]
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                value={adminStatusFilter}
-                onChange={(e) => setAdminStatusFilter(e.target.value)}
-                className="border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold"
-              >
-                <option value="">STATUS: ALL</option>
-                <option value="PENDING">PENDING</option>
-                <option value="PAID">PAID</option>
-              </select>
-
-              <button
-                type="button"
-                onClick={() => reloadAdminOrders()}
-                className="border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold hover:bg-surface"
-              >
-                [REFRESH]
-              </button>
-            </div>
-          </div>
-
-          <DataTable
-            columns={adminOrderColumns}
-            rows={adminOrders}
-            rowKey={(row, idx) => row.orderCode || idx}
-            loading={adminOrdersLoading}
           />
         </div>
       )}

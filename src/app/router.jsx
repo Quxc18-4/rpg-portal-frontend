@@ -11,6 +11,7 @@ import GuildDetailPage from '../pages/guild/GuildDetailPage';
 import PlayerHubPage from '../pages/player/PlayerHubPage';
 import PublicProfilePage from '../pages/player/PublicProfilePage';
 import OperatorOverviewPage from '../pages/operator/OperatorOverviewPage';
+import OperatorShopOrdersPage from '../pages/operator/OperatorShopOrdersPage';
 import EconomyAuditPage from '../pages/operator/EconomyAuditPage';
 import PlayerInspectPage from '../pages/operator/PlayerInspectPage';
 import WebshopPage from '../pages/shop/WebshopPage';
@@ -84,6 +85,14 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute minRole="MODERATOR">
             <PlayerInspectPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'operator/shop-orders',
+        element: (
+          <ProtectedRoute minRole="ADMIN">
+            <OperatorShopOrdersPage />
           </ProtectedRoute>
         ),
       },

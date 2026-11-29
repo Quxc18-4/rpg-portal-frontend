@@ -27,4 +27,7 @@ export const shopApi = {
       payload
     );
   },
+  getRevenueStatsAdmin() {
+    return axiosClient.get('/shop/admin/revenue');
+  },
 };

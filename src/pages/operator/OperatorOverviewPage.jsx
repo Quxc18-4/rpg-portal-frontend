@@ -190,6 +190,14 @@ export default function OperatorOverviewPage() {
           >
             [{lang === 'vi' ? 'SOI 360° & LỆNH >' : 'INSPECT 360° >'}]
           </Link>
+          {isAdmin && (
+            <Link
+              to="/operator/shop-orders"
+              className="border border-border-strong bg-accent-amber px-3 py-1.5 font-bold text-white hover:bg-ink-primary"
+            >
+              [{lang === 'vi' ? 'DOANH THU & DUYỆT ĐƠN >' : 'SHOP REVENUE & ORDERS >'}]
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => {
