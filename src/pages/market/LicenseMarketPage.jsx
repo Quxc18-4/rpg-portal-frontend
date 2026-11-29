@@ -11,9 +11,11 @@ import PaginationBar from '../../components/ui/PaginationBar';
 import StatusTag from '../../components/ui/StatusTag';
 import PlayerBadge from '../../components/rpg/PlayerBadge';
 import LicenseBetModal from './components/LicenseBetModal';
+import MyLicenseBetsTab from './components/MyLicenseBetsTab';
 
 export default function LicenseMarketPage() {
   const { lang } = useLanguage();
+  const [activeTab, setActiveTab] = useState('POOLS'); // 'POOLS' | 'MY_BETS'
   const [selectedBetLicense, setSelectedBetLicense] = useState(null);
 
   const { params, updateParams, resetParams } = useQueryParams({
@@ -37,6 +39,11 @@ export default function LicenseMarketPage() {
   const items = data?.items || [];
   const summary = data?.summary || { totalPools: 0, activePoolsCount: 0 };
   const pagination = data?.pagination || { page: 1, totalPages: 1, totalItems: 0 };
+
+  const handleOpenPoolByItemId = (itemId) => {
+    const matched = items.find((it) => it.itemId === itemId);
+    setSelectedBetLicense(matched || { itemId, displayName: itemId });
+  };
 
   const columns = [
     {
@@ -262,51 +269,90 @@ export default function LicenseMarketPage() {
         </Link>
       </div>
 
-      {/* Bảng luật cá cược Parimutuel */}
-      <div className="border border-border-strong bg-subheader px-4 py-2.5 font-mono text-xs text-ink-primary">
-        <strong>[PARIMUTUEL RULES]:</strong>{' '}
-        {lang === 'vi'
-          ? 'Đặt cược bằng tiền trong game vào người chơi đạt 100% mốc giấy phép sớm nhất. Kèo tự động khóa khi người dẫn đầu đạt >= 80%. Phí sàn tiêu hủy 5%, chia 95% quỹ thua cho người đoán trúng; hoàn 100% nếu không ai đoán trúng người về nhất.'
-          : 'Bet in-game currency on the first player to reach 100% license target. Pools lock automatically when leader reaches >= 80%. 5% burn tax; 95% of losing pool is shared among winners, or 100% refunded if nobody picks the winner.'}
+      {/* Thanh chuyển tab Sàn kèo vs Phiếu cược cá nhân */}
+      <div className="flex flex-wrap items-center gap-1.5 border border-border-strong bg-subheader p-2 font-mono text-xs">
+        <button
+          type="button"
+          onClick={() => setActiveTab('POOLS')}
+          className={`border border-border-strong px-3.5 py-1.5 font-bold ${
+            activeTab === 'POOLS'
+              ? 'bg-ink-primary text-white'
+              : 'bg-surface text-ink-primary hover:bg-canvas'
+          }`}
+        >
+          [1 // {lang === 'vi' ? 'SÀN GIẤY PHÉP & KÈO CƯỢC' : 'LICENSES & BETTING POOLS'}]
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('MY_BETS')}
+          className={`border border-border-strong px-3.5 py-1.5 font-bold ${
+            activeTab === 'MY_BETS'
+              ? 'bg-accent-emerald text-white'
+              : 'bg-surface text-ink-primary hover:bg-canvas'
+          }`}
+        >
+          [2 // {lang === 'vi' ? 'PHIẾU CƯỢC CỦA TÔI' : 'MY BETTING TICKETS'}]
+        </button>
       </div>
 
-      <FilterToolbar
-        searchValue={params.q}
-        onSearchChange={(q) => updateParams({ q })}
-        searchPlaceholder={
-          lang === 'vi' ? 'Tìm tên vật phẩm, mã giấy phép...' : 'Search item name, license ID...'
-        }
-        filters={[
-          {
-            key: 'status',
-            label: lang === 'vi' ? 'TRẠNG THÁI' : 'STATUS',
-            value: params.status,
-            onChange: (status) => updateParams({ status }),
-            options: [
-              { value: 'all', label: lang === 'vi' ? 'TẤT CẢ' : 'ALL' },
-              { value: 'active', label: lang === 'vi' ? 'ĐANG CÓ NGƯỜI GÓP' : 'ACTIVE POOLS' },
-              { value: 'empty', label: lang === 'vi' ? 'CHƯA AI GÓP' : 'EMPTY POOLS' },
-            ],
-          },
-        ]}
-        onReset={resetParams}
-      />
+      {activeTab === 'POOLS' ? (
+        <>
+          <div className="border border-border-strong bg-subheader px-4 py-2.5 font-mono text-xs text-ink-primary">
+            <strong>[PARIMUTUEL RULES]:</strong>{' '}
+            {lang === 'vi'
+              ? 'Đặt cược bằng tiền trong game vào người chơi đạt 100% mốc giấy phép sớm nhất. Kèo tự động khóa khi người dẫn đầu đạt >= 80%. Phí sàn tiêu hủy 5%, chia 95% quỹ thua cho người đoán trúng; hoàn 100% nếu không ai đoán trúng người về nhất.'
+              : 'Bet in-game currency on the first player to reach 100% license target. Pools lock automatically when leader reaches >= 80%. 5% burn tax; 95% of losing pool is shared among winners, or 100% refunded if nobody picks the winner.'}
+          </div>
 
-      {error && (
-        <div className="border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
-          [ERROR // {error.message}]
-        </div>
+          <FilterToolbar
+            searchValue={params.q}
+            onSearchChange={(q) => updateParams({ q })}
+            searchPlaceholder={
+              lang === 'vi'
+                ? 'Tìm tên vật phẩm, mã giấy phép...'
+                : 'Search item name, license ID...'
+            }
+            filters={[
+              {
+                key: 'status',
+                label: lang === 'vi' ? 'TRẠNG THÁI' : 'STATUS',
+                value: params.status,
+                onChange: (status) => updateParams({ status }),
+                options: [
+                  { value: 'all', label: lang === 'vi' ? 'TẤT CẢ' : 'ALL' },
+                  {
+                    value: 'active',
+                    label: lang === 'vi' ? 'ĐANG CÓ NGƯỜI GÓP' : 'ACTIVE POOLS',
+                  },
+                  { value: 'empty', label: lang === 'vi' ? 'CHƯA AI GÓP' : 'EMPTY POOLS' },
+                ],
+              },
+            ]}
+            onReset={resetParams}
+          />
+
+          {error && (
+            <div className="border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
+              [ERROR // {error.message}]
+            </div>
+          )}
+
+          <div>
+            <DataTable columns={columns} rows={items} rowKey="id" loading={loading} />
+            <PaginationBar
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              total={pagination.totalItems ?? pagination.total ?? 0}
+              onPageChange={(nextPage) =>
+                updateParams({ page: nextPage }, { resetPage: false })
+              }
+            />
+          </div>
+        </>
+      ) : (
+        <MyLicenseBetsTab onSelectLicenseByItemId={handleOpenPoolByItemId} lang={lang} />
       )}
-
-      <div>
-        <DataTable columns={columns} rows={items} rowKey="id" loading={loading} />
-        <PaginationBar
-          page={pagination.page}
-          totalPages={pagination.totalPages}
-          total={pagination.totalItems ?? pagination.total ?? 0}
-          onPageChange={(nextPage) => updateParams({ page: nextPage }, { resetPage: false })}
-        />
-      </div>
 
       {selectedBetLicense && (
         <LicenseBetModal
