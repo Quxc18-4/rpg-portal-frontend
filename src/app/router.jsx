@@ -13,6 +13,7 @@ import PublicProfilePage from '../pages/player/PublicProfilePage';
 import OperatorOverviewPage from '../pages/operator/OperatorOverviewPage';
 import EconomyAuditPage from '../pages/operator/EconomyAuditPage';
 import PlayerInspectPage from '../pages/operator/PlayerInspectPage';
+import WebshopPage from '../pages/shop/WebshopPage';
 
 const router = createBrowserRouter([
   {
@@ -86,6 +87,7 @@ const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
+      { path: 'shop', element: <WebshopPage /> },
     ],
   },
 ]);

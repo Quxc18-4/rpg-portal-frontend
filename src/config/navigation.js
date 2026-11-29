@@ -12,6 +12,12 @@ export const PRIMARY_NAV_ITEMS = [
     label: { vi: 'BANG HỘI', en: 'GUILDS' },
   },
   {
+    key: 'shop',
+    path: '/shop',
+    minRole: 'GUEST',
+    label: { vi: 'CỬA HÀNG', en: 'WEBSHOP' },
+  },
+  {
     key: 'player',
     path: '/dashboard',
     minRole: 'USER',
