@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { operatorApi } from '../../../api/services/operator.api';
 import { useAsyncData } from '../../../hooks/useAsyncData';
 import ItemSlotCell from '../../../components/rpg/ItemSlotCell';
-import PlayerBadge from '../../../components/rpg/PlayerBadge';
 import DataTable from '../../../components/ui/DataTable';
 import StatusTag from '../../../components/ui/StatusTag';
 
@@ -44,7 +43,18 @@ export default function OperatorItemScanTab({ onInspectTarget, lang = 'vi' }) {
       header: lang === 'vi' ? 'NGƯỜI CHƠI SỞ HỮU' : 'ITEM HOLDER',
       render: (row) => (
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-          <PlayerBadge player={{ username: row.username, uuid: row.uuid }} showUuid />
+          {row.username ? (
+            <button
+              type="button"
+              onClick={() => onInspectTarget?.(row.username)}
+              className="font-bold text-ink-primary underline decoration-border-strong underline-offset-2 hover:text-accent-emerald"
+            >
+              {row.username}
+            </button>
+          ) : (
+            <span className="font-bold text-ink-primary">UNKNOWN</span>
+          )}
+          {row.uuid && <span className="text-[11px] text-ink-secondary">{row.uuid}</span>}
           {row.username && (
             <button
               type="button"
