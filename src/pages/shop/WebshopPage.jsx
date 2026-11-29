@@ -97,10 +97,11 @@ export default function WebshopPage() {
 
     try {
       const qty = getQtyForPkg(pkg);
-      const created = await shopApi.createOrder({
+      const res = await shopApi.createOrder({
         packageId: pkg.id,
         quantity: qty,
       });
+      const created = res?.data ?? res;
       setActiveQrOrder(created);
       await reloadMyOrders();
       if (isAdmin) await reloadAdminOrders();
@@ -118,12 +119,13 @@ export default function WebshopPage() {
 
     try {
       const res = await shopApi.purchaseVipWithGold();
+      const payload = res?.data ?? res;
       setFeedback({
         type: 'success',
         text:
           lang === 'vi'
-            ? `Đã gửi lệnh trừ ${res.goldCost} Vàng trong game để kích hoạt VIP ${res.durationDays} ngày (ID: ${res.actionId}). Vào game để nhận hiệu lực ngay.`
-            : `Queued in-game deduction of ${res.goldCost} Gold for ${res.durationDays}-day VIP (Action: ${res.actionId}).`,
+            ? `Đã gửi lệnh trừ ${payload.goldCost} Vàng trong game để kích hoạt VIP ${payload.durationDays} ngày (ID: ${payload.actionId}). Vào game để nhận hiệu lực ngay.`
+            : `Queued in-game deduction of ${payload.goldCost} Gold for ${payload.durationDays}-day VIP (Action: ${payload.actionId}).`,
       });
     } catch (err) {
       setFeedback({ type: 'error', text: translateShopError(err, lang) });

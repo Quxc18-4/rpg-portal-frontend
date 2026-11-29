@@ -66,9 +66,10 @@ export default function SamplePaymentQrModal({
     setActionMessage('');
 
     try {
-      const updated = await shopApi.approveOrderAdmin(order.orderCode, {
+      const res = await shopApi.approveOrderAdmin(order.orderCode, {
         paymentRef: 'SAMPLE_QR_DEMO',
       });
+      const updated = res?.data ?? res;
       setActionMessage(
         lang === 'vi'
           ? `Đã xác nhận thanh toán đơn ${order.orderCode} và đẩy lệnh trả vật phẩm vào server game.`
