@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { marketApi } from '../../api/services/market.api';
 import { useQueryParams } from '../../hooks/useQueryParams';
@@ -9,9 +10,12 @@ import DataTable from '../../components/ui/DataTable';
 import PaginationBar from '../../components/ui/PaginationBar';
 import StatusTag from '../../components/ui/StatusTag';
 import PlayerBadge from '../../components/rpg/PlayerBadge';
+import LicenseBetModal from './components/LicenseBetModal';
 
 export default function LicenseMarketPage() {
   const { lang } = useLanguage();
+  const [selectedBetLicense, setSelectedBetLicense] = useState(null);
+
   const { params, updateParams, resetParams } = useQueryParams({
     q: '',
     status: 'all',
@@ -19,7 +23,7 @@ export default function LicenseMarketPage() {
     limit: '20',
   });
 
-  const { data, loading, error } = useAsyncData(
+  const { data, loading, error, reload } = useAsyncData(
     () =>
       marketApi.getLicenses({
         q: params.q || undefined,
@@ -45,9 +49,7 @@ export default function LicenseMarketPage() {
           </div>
           <div className="text-[11px] text-ink-secondary">{row.itemId}</div>
           <div className="flex flex-wrap gap-1 pt-0.5">
-            {row.raceStatus?.isHotRace && (
-              <StatusTag label="HOT RACE" variant="amber" />
-            )}
+            {row.raceStatus?.isHotRace && <StatusTag label="HOT RACE" variant="amber" />}
             {row.raceStatus?.isBettingOpen ? (
               <StatusTag
                 label={lang === 'vi' ? 'MỞ CƯỢC' : 'BETTING OPEN'}
@@ -75,7 +77,6 @@ export default function LicenseMarketPage() {
 
         return (
           <div className="space-y-2 text-xs">
-            {/* Lịch sử người đã hoàn thành nhận giấy phép */}
             {winners.length > 0 && (
               <div className="space-y-1 border-b border-border-subtle pb-1.5">
                 <div className="font-mono text-[10px] font-bold uppercase text-accent-emerald">
@@ -99,7 +100,6 @@ export default function LicenseMarketPage() {
               </div>
             )}
 
-            {/* Top người đang đua ở vòng hiện tại */}
             {investors.length > 0 ? (
               <div className="space-y-1">
                 <div className="font-mono text-[10px] font-bold uppercase text-ink-secondary">
@@ -170,7 +170,6 @@ export default function LicenseMarketPage() {
               </span>
             </div>
 
-            {/* Thanh tiến độ người dẫn đầu */}
             <div className="ml-auto w-32 border border-border-strong bg-canvas p-0.5">
               <div
                 style={{ width: `${Math.min(100, Math.max(0, leaderPct))}%` }}
@@ -186,6 +185,54 @@ export default function LicenseMarketPage() {
         );
       },
     },
+    {
+      key: 'bettingAction',
+      header: lang === 'vi' ? 'CÁ CƯỢC // TỶ LỆ' : 'BETTING // ODDS',
+      align: 'right',
+      render: (row) => {
+        const isOpen = Boolean(row.raceStatus?.isBettingOpen);
+        const hasRacers = Number(row.raceStatus?.activeRacersCount || 0) > 0;
+
+        if (!hasRacers) {
+          return (
+            <span className="font-mono text-[11px] text-ink-secondary">
+              {lang === 'vi' ? '[CHƯA MỞ KÈO]' : '[NO POOL]'}
+            </span>
+          );
+        }
+
+        return (
+          <div className="flex flex-col items-end gap-1.5 font-mono text-xs">
+            <button
+              type="button"
+              onClick={() => setSelectedBetLicense(row)}
+              className={`border border-border-strong px-3 py-1.5 text-[11px] font-bold ${
+                isOpen
+                  ? 'bg-accent-emerald text-white hover:bg-ink-primary'
+                  : 'bg-canvas text-ink-primary hover:bg-subheader'
+              }`}
+            >
+              {isOpen
+                ? lang === 'vi'
+                  ? '[ĐẶT CƯỢC]'
+                  : '[PLACE BET]'
+                : lang === 'vi'
+                ? '[XEM KÈO]'
+                : '[VIEW POOL]'}
+            </button>
+            <span className="text-[10px] text-ink-secondary">
+              {isOpen
+                ? lang === 'vi'
+                  ? 'Khóa ở >= 80%'
+                  : 'Locks at >= 80%'
+                : lang === 'vi'
+                ? 'Đã khóa nhận cược'
+                : 'Betting locked'}
+            </span>
+          </div>
+        );
+      },
+    },
   ];
 
   return (
@@ -193,12 +240,12 @@ export default function LicenseMarketPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-4">
         <div>
           <div className="font-mono text-xs font-bold uppercase text-accent-emerald">
-            [MARKET // SCALING TRADE LICENSES]
+            [MARKET // SCALING TRADE LICENSES &amp; PARIMUTUEL BETTING]
           </div>
           <h1 className="mt-0.5 text-lg font-bold text-ink-primary">
             {lang === 'vi'
-              ? 'DANH MỤC GIẤY PHÉP GIAO DỊCH (TĂNG ĐỘ KHÓ THEO LƯỢT)'
-              : 'TRADE LICENSES (PROGRESSIVE SCALING)'}
+              ? 'DANH MỤC GIẤY PHÉP GIAO DỊCH & SÀN DỰ ĐOÁN'
+              : 'TRADE LICENSES & PREDICTION POOL'}
           </h1>
           <div className="mt-1 font-mono text-xs text-ink-secondary tabular-nums">
             {lang === 'vi'
@@ -213,6 +260,14 @@ export default function LicenseMarketPage() {
         >
           &lt; {lang === 'vi' ? 'QUAY LẠI CHỢ ĐẤU GIÁ' : 'BACK TO AUCTIONS'}
         </Link>
+      </div>
+
+      {/* Bảng luật cá cược Parimutuel */}
+      <div className="border border-border-strong bg-subheader px-4 py-2.5 font-mono text-xs text-ink-primary">
+        <strong>[PARIMUTUEL RULES]:</strong>{' '}
+        {lang === 'vi'
+          ? 'Đặt cược bằng tiền trong game vào người chơi đạt 100% mốc giấy phép sớm nhất. Kèo tự động khóa khi người dẫn đầu đạt >= 80%. Phí sàn tiêu hủy 5%, chia 95% quỹ thua cho người đoán trúng; hoàn 100% nếu không ai đoán trúng người về nhất.'
+          : 'Bet in-game currency on the first player to reach 100% license target. Pools lock automatically when leader reaches >= 80%. 5% burn tax; 95% of losing pool is shared among winners, or 100% refunded if nobody picks the winner.'}
       </div>
 
       <FilterToolbar
@@ -252,6 +307,16 @@ export default function LicenseMarketPage() {
           onPageChange={(nextPage) => updateParams({ page: nextPage }, { resetPage: false })}
         />
       </div>
+
+      {selectedBetLicense && (
+        <LicenseBetModal
+          key={selectedBetLicense.itemId}
+          license={selectedBetLicense}
+          onClose={() => setSelectedBetLicense(null)}
+          onBetSuccess={() => reload()}
+          lang={lang}
+        />
+      )}
     </div>
   );
 }

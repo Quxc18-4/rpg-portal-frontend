@@ -1,0 +1,573 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { marketApi } from '../../../api/services/market.api';
+import { useAsyncData } from '../../../hooks/useAsyncData';
+import { useAuth } from '../../../hooks/useAuth';
+import CurrencyDisplay from '../../../components/rpg/CurrencyDisplay';
+import StatusTag from '../../../components/ui/StatusTag';
+
+const MIN_BET_COPPER = 10;
+const COPPER_PER_SILVER = 64;
+const COPPER_PER_GOLD = 4096;
+
+function translateBetError(err, lang) {
+  const code = err?.response?.data?.message || err?.messageKey || err?.message || '';
+  const upper = String(code).toUpperCase();
+
+  if (upper.includes('BET_PENDING_IN_PROGRESS')) {
+    return lang === 'vi'
+      ? 'Bạn đang có 1 phiếu cược chờ server game trừ tiền (PENDING_DEBIT). Vui lòng đợi ~3 giây rồi thử lại.'
+      : 'You already have a bet awaiting in-game debit (PENDING_DEBIT). Please wait ~3s.';
+  }
+  if (upper.includes('BET_LOCKED_THRESHOLD')) {
+    return lang === 'vi'
+      ? 'Kèo đã khóa vì người dẫn đầu đạt >= 80% hoặc đang chờ hệ thống chốt kết quả.'
+      : 'Betting is locked because the leader reached >= 80% or settlement is pending.';
+  }
+  if (upper.includes('BET_INVALID_AMOUNT')) {
+    return lang === 'vi'
+      ? `Số tiền cược không hợp lệ (tối thiểu ${MIN_BET_COPPER} Đồng).`
+      : `Invalid bet amount (minimum ${MIN_BET_COPPER} Copper).`;
+  }
+  if (upper.includes('BET_INVALID_CANDIDATE')) {
+    return lang === 'vi'
+      ? 'Ứng viên được chọn không hợp lệ hoặc chưa góp vốn vào giấy phép này.'
+      : 'Selected candidate is invalid or has no active contribution.';
+  }
+  if (upper.includes('BET_NO_ACTIVE_RACERS')) {
+    return lang === 'vi'
+      ? 'Mặt hàng này hiện chưa có người chơi nào góp vốn để mở kèo.'
+      : 'No active racers on this license yet.';
+  }
+  return err?.response?.data?.message || err?.message || 'ERROR';
+}
+
+export default function LicenseBetModal({ license, onClose, onBetSuccess, lang = 'vi' }) {
+  const { user } = useAuth();
+  const itemId = license?.itemId;
+
+  const [selectedCandidateUuid, setSelectedCandidateUuid] = useState('');
+  const [totalCopper, setTotalCopper] = useState(64); // Mặc định 1 Bạc = 64 Đồng
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [submitReceipt, setSubmitReceipt] = useState(null);
+
+  const {
+    data: poolData,
+    loading,
+    error: loadError,
+    reload: reloadPool,
+  } = useAsyncData(
+    () => marketApi.getLicenseBettingPool(itemId),
+    [itemId],
+    { immediate: Boolean(itemId) }
+  );
+
+  const candidates = useMemo(
+    () => (Array.isArray(poolData?.candidates) ? poolData.candidates : []),
+    [poolData]
+  );
+
+  // Tự chọn ứng viên đầu tiên nếu người dùng chưa bấm chọn thủ công
+  const activeCandidate = useMemo(() => {
+    if (candidates.length === 0) return null;
+    if (selectedCandidateUuid) {
+      const found = candidates.find((c) => c.candidateUuid === selectedCandidateUuid);
+      if (found) return found;
+    }
+    return candidates[0];
+  }, [candidates, selectedCandidateUuid]);
+
+  const numericStake = Math.max(0, Math.floor(Number(totalCopper) || 0));
+
+  // Quy đổi tổng Đồng sang Vàng / Bạc / Đồng để hiển thị & chỉnh từng ô
+  const breakdown = useMemo(() => {
+    const gold = Math.floor(numericStake / COPPER_PER_GOLD);
+    const remAfterGold = numericStake % COPPER_PER_GOLD;
+    const silver = Math.floor(remAfterGold / COPPER_PER_SILVER);
+    const copper = remAfterGold % COPPER_PER_SILVER;
+    return { gold, silver, copper };
+  }, [numericStake]);
+
+  const handleUnitChange = (unit, rawVal) => {
+    const val = Math.max(0, Math.floor(Number(rawVal) || 0));
+    const nextGold = unit === 'gold' ? val : breakdown.gold;
+    const nextSilver = unit === 'silver' ? val : breakdown.silver;
+    const nextCopper = unit === 'copper' ? val : breakdown.copper;
+    setTotalCopper(
+      nextGold * COPPER_PER_GOLD + nextSilver * COPPER_PER_SILVER + nextCopper
+    );
+  };
+
+  // Dự tính tiền nhận về theo công thức Parimutuel trong licenseBet.service.js (thuế sàn 5%)
+  const payoutEstimate = useMemo(() => {
+    if (!activeCandidate || numericStake < MIN_BET_COPPER) return null;
+    const currentTotalPool = Number(poolData?.totalPool || 0);
+    const currentWinPool = Number(activeCandidate.poolStaked || 0);
+    const losePool = Math.max(0, currentTotalPool - currentWinPool);
+    const houseTaxRate = Number(poolData?.houseTaxPercent ?? 5) / 100;
+
+    const newWinPool = currentWinPool + numericStake;
+    const distributableLosePool = Math.floor(losePool * (1 - houseTaxRate));
+    const estimatedProfit =
+      newWinPool > 0 ? Math.floor((numericStake / newWinPool) * distributableLosePool) : 0;
+    const estimatedTotalPayout = numericStake + estimatedProfit;
+    const effectiveMultiplier =
+      numericStake > 0 ? (estimatedTotalPayout / numericStake).toFixed(2) : '1.00';
+
+    return {
+      losePool,
+      estimatedProfit,
+      estimatedTotalPayout,
+      effectiveMultiplier,
+    };
+  }, [activeCandidate, numericStake, poolData]);
+
+  const handleSubmitBet = async (e) => {
+    e.preventDefault();
+    if (!activeCandidate || submitting) return;
+
+    if (numericStake < MIN_BET_COPPER) {
+      setSubmitError(
+        lang === 'vi'
+          ? `Mức cược tối thiểu là ${MIN_BET_COPPER} Đồng.`
+          : `Minimum bet is ${MIN_BET_COPPER} Copper.`
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitError('');
+    setSubmitReceipt(null);
+
+    try {
+      const res = await marketApi.placeLicenseBet(itemId, {
+        candidateUuid: activeCandidate.candidateUuid,
+        amount: numericStake,
+      });
+      setSubmitReceipt(res);
+      await reloadPool();
+      onBetSuccess?.();
+    } catch (err) {
+      setSubmitError(translateBetError(err, lang));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!license) return null;
+
+  const isBettingOpen = Boolean(poolData?.isBettingOpen);
+  const lockThreshold = Number(poolData?.lockThresholdPercent ?? 80);
+  const leaderPct = Number(
+    poolData?.leaderProgressPercent ?? license.raceStatus?.leaderProgressPercent ?? 0
+  );
+  const houseTaxPct = Number(poolData?.houseTaxPercent ?? 5);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[92vh] w-full max-w-4xl flex-col border-2 border-border-strong bg-surface font-mono text-xs"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header Modal */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-border-strong bg-subheader px-5 py-3.5">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold uppercase text-accent-emerald">
+                [PARIMUTUEL BETTING // {poolData?.displayName || license.displayName || itemId}]
+              </span>
+              <span className="text-[11px] text-ink-secondary">({itemId})</span>
+              {!loading && (
+                <StatusTag
+                  label={
+                    isBettingOpen
+                      ? lang === 'vi'
+                        ? 'ĐANG MỞ CƯỢC'
+                        : 'BETTING OPEN'
+                      : lang === 'vi'
+                      ? `ĐÃ KHÓA (>=${lockThreshold}%)`
+                      : `LOCKED (>=${lockThreshold}%)`
+                  }
+                  variant={isBettingOpen ? 'emerald' : 'crimson'}
+                />
+              )}
+            </div>
+            <div className="text-[11px] text-ink-secondary">
+              {lang === 'vi'
+                ? 'Dự đoán người chơi về nhất đạt 100% mốc giấy phép để chia quỹ thưởng Parimutuel.'
+                : 'Predict which racer reaches 100% license target first to share the Parimutuel pool.'}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => reloadPool()}
+              className="border border-border-strong bg-canvas px-2.5 py-1 font-bold hover:bg-surface"
+            >
+              [REFRESH]
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="border border-border-strong bg-ink-primary px-3 py-1 font-bold text-white hover:bg-accent-crimson"
+            >
+              [X]
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {/* 3 ô thống kê kèo */}
+          <div className="grid gap-3 sm:grid-cols-3 tabular-nums">
+            <div className="border border-border-strong bg-canvas p-3">
+              <div className="text-[10px] font-bold uppercase text-ink-secondary">
+                {lang === 'vi' ? 'TỔNG QUỸ CƯỢC HIỆN TẠI' : 'TOTAL ACTIVE POOL'}
+              </div>
+              <div className="mt-1 text-sm font-bold text-ink-primary">
+                <CurrencyDisplay
+                  currency={poolData?.formattedTotalPool || poolData?.totalPool || 0}
+                />
+              </div>
+            </div>
+
+            <div className="border border-border-strong bg-canvas p-3">
+              <div className="text-[10px] font-bold uppercase text-ink-secondary">
+                {lang === 'vi' ? 'TIẾN ĐỘ DẪN ĐẦU // MỐC KHÓA' : 'LEADER // LOCK THRESHOLD'}
+              </div>
+              <div className="mt-1 text-sm font-bold text-ink-primary">
+                <span className={leaderPct >= lockThreshold ? 'text-accent-crimson' : 'text-accent-emerald'}>
+                  {leaderPct}%
+                </span>{' '}
+                / {lockThreshold}%
+              </div>
+            </div>
+
+            <div className="border border-border-strong bg-canvas p-3">
+              <div className="text-[10px] font-bold uppercase text-ink-secondary">
+                {lang === 'vi' ? 'PHÍ SÀN TIÊU HỦY' : 'HOUSE BURN TAX'}
+              </div>
+              <div className="mt-1 text-sm font-bold text-accent-amber">
+                {houseTaxPct}%{' '}
+                <span className="text-[11px] font-normal text-ink-secondary">
+                  ({lang === 'vi' ? 'chia 95% quỹ thua' : '95% lose pool shared'})
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {loadError && (
+            <div className="border border-accent-crimson bg-canvas p-3 text-accent-crimson">
+              [ERROR // {loadError.message}]
+            </div>
+          )}
+
+          {/* Danh sách ứng viên (cửa đặt) */}
+          <div className="space-y-2">
+            <div className="border border-border-strong bg-subheader px-3.5 py-2 font-bold uppercase text-ink-primary">
+              [1 //{' '}
+              {lang === 'vi'
+                ? `CHỌN NGƯỜI CHƠI DỰ ĐOÁN VỀ NHẤT (${candidates.length} CỬA ĐUA)`
+                : `SELECT CANDIDATE TO WIN (${candidates.length} RACERS)`}
+              ]
+            </div>
+
+            {loading ? (
+              <div className="border border-border-strong bg-canvas p-4 text-center text-ink-secondary">
+                [LOADING BETTING POOL &amp; ODDS...]
+              </div>
+            ) : candidates.length === 0 ? (
+              <div className="border border-border-strong bg-canvas p-4 text-center text-ink-secondary">
+                {lang === 'vi'
+                  ? '[CHƯA CÓ NGƯỜI CHƠI NÀO GÓP VỐN Ở VÒNG NÀY]'
+                  : '[NO ACTIVE RACERS IN THIS ROUND]'}
+              </div>
+            ) : (
+              <div className="grid gap-2.5 md:grid-cols-2">
+                {candidates.map((cand) => {
+                  const isSelected = activeCandidate?.candidateUuid === cand.candidateUuid;
+                  const totalPool = Number(poolData?.totalPool || 0);
+                  const sharePct =
+                    totalPool > 0 ? ((cand.poolStaked / totalPool) * 100).toFixed(0) : '0';
+
+                  return (
+                    <button
+                      key={cand.candidateUuid}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCandidateUuid(cand.candidateUuid);
+                        setSubmitError('');
+                      }}
+                      className={`flex flex-col justify-between space-y-2 border p-3.5 text-left tabular-nums ${
+                        isSelected
+                          ? 'border-2 border-accent-emerald bg-canvas'
+                          : 'border-border-strong bg-surface hover:bg-canvas'
+                      }`}
+                    >
+                      <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-ink-primary">
+                            {isSelected ? '[●] ' : '[ ] '}
+                            {cand.candidateUsername}
+                          </span>
+                          {cand.completedCount > 0 && (
+                            <StatusTag label={`WON x${cand.completedCount}`} variant="neutral" />
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <StatusTag label={`Quỹ: ${sharePct}%`} variant="amber" />
+                          <StatusTag
+                            label={
+                              cand.estimatedMultiplier
+                                ? `x${cand.estimatedMultiplier}`
+                                : lang === 'vi'
+                                ? 'MỞ CỬA'
+                                : 'NEW'
+                            }
+                            variant="emerald"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Tiến độ đua giấy phép */}
+                      <div className="w-full space-y-1">
+                        <div className="flex justify-between text-[11px] text-ink-secondary">
+                          <span>{lang === 'vi' ? 'Tiến độ đua:' : 'Race progress:'}</span>
+                          <strong className="text-ink-primary">
+                            {Number(cand.currentAmount || 0).toLocaleString()} /{' '}
+                            {Number(cand.targetAmount || 0).toLocaleString()} ({cand.progressPercent}%)
+                          </strong>
+                        </div>
+                        <div className="h-2 w-full border border-border-strong bg-surface">
+                          <div
+                            className={`h-full ${
+                              cand.progressPercent >= lockThreshold
+                                ? 'bg-accent-crimson'
+                                : 'bg-accent-emerald'
+                            }`}
+                            style={{ width: `${Math.min(100, Number(cand.progressPercent || 0))}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex w-full items-center justify-between border-t border-border-subtle pt-2 text-[11px]">
+                        <span className="text-ink-secondary">
+                          {lang === 'vi' ? 'Đã đặt cửa này:' : 'Staked on side:'}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <CurrencyDisplay currency={cand.poolStaked || 0} compact />
+                          <span className="text-[10px] text-ink-secondary">
+                            ({cand.ticketCount || 0} {lang === 'vi' ? 'phiếu' : 'tickets'})
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Khu vực đặt cược */}
+          {!loading && candidates.length > 0 && (
+            <div className="space-y-3 border border-border-strong bg-canvas p-4">
+              <div className="font-bold uppercase text-ink-primary">
+                [2 // {lang === 'vi' ? 'NHẬP MỨC CƯỢC & XÁC NHẬN' : 'STAKE AMOUNT & CONFIRM'}]
+              </div>
+
+              {!isBettingOpen ? (
+                <div className="border border-accent-crimson bg-surface p-3 text-accent-crimson">
+                  {lang === 'vi'
+                    ? `[KÈO ĐÃ ĐÓNG NHẬN CƯỢC] Người dẫn đầu đã chạm mốc >= ${lockThreshold}% hoặc kèo đang chờ hệ thống chốt kết quả.`
+                    : `[BETTING CLOSED] Leader reached >= ${lockThreshold}% or round is awaiting settlement.`}
+                </div>
+              ) : !user ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-3">
+                  <span className="text-ink-secondary">
+                    {lang === 'vi'
+                      ? 'Bạn cần đăng nhập tài khoản đã liên kết nhân vật để đặt cược.'
+                      : 'Sign in with a linked game account to place bets.'}
+                  </span>
+                  <Link
+                    to="/login"
+                    className="border border-border-strong bg-ink-primary px-3 py-1.5 font-bold text-white hover:bg-accent-emerald"
+                  >
+                    [{lang === 'vi' ? 'ĐĂNG NHẬP NGAY' : 'SIGN IN'}]
+                  </Link>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitBet} className="space-y-3">
+                  {/* Nhập theo Vàng / Bạc / Đồng hoặc tổng Đồng */}
+                  <div className="grid gap-2.5 sm:grid-cols-4 tabular-nums">
+                    <div>
+                      <label className="mb-1 block text-[10px] font-bold text-ink-secondary">
+                        {lang === 'vi' ? 'VÀNG (1V = 4,096Đ)' : 'GOLD (1G = 4,096C)'}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={breakdown.gold}
+                        onChange={(e) => handleUnitChange('gold', e.target.value)}
+                        className="w-full border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[10px] font-bold text-ink-secondary">
+                        {lang === 'vi' ? 'BẠC (1B = 64Đ)' : 'SILVER (1S = 64C)'}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={breakdown.silver}
+                        onChange={(e) => handleUnitChange('silver', e.target.value)}
+                        className="w-full border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[10px] font-bold text-ink-secondary">
+                        {lang === 'vi' ? 'ĐỒNG (TỐI THIỂU 10Đ)' : 'COPPER (MIN 10C)'}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={breakdown.copper}
+                        onChange={(e) => handleUnitChange('copper', e.target.value)}
+                        className="w-full border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[10px] font-bold text-accent-emerald">
+                        {lang === 'vi' ? 'TỔNG QUY ĐỔI (ĐỒNG)' : 'TOTAL COPPER'}
+                      </label>
+                      <input
+                        type="number"
+                        min={MIN_BET_COPPER}
+                        value={numericStake}
+                        onChange={(e) =>
+                          setTotalCopper(Math.max(0, Math.floor(Number(e.target.value) || 0)))
+                        }
+                        className="w-full border-2 border-accent-emerald bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Nút cộng nhanh mức cược */}
+                  <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                    <span className="text-[10px] font-bold text-ink-secondary">
+                      {lang === 'vi' ? 'THÊM NHANH:' : 'QUICK ADD:'}
+                    </span>
+                    {[
+                      { label: '+10 Đ', add: 10 },
+                      { label: '+64 Đ (1 Bạc)', add: 64 },
+                      { label: '+512 Đ (8 Bạc)', add: 512 },
+                      { label: '+4,096 Đ (1 Vàng)', add: 4096 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.add}
+                        type="button"
+                        onClick={() => setTotalCopper((prev) => prev + preset.add)}
+                        className="border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-ink-primary hover:bg-subheader"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setTotalCopper(MIN_BET_COPPER)}
+                      className="border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-accent-crimson hover:bg-subheader"
+                    >
+                      [RESET 10Đ]
+                    </button>
+                  </div>
+
+                  {/* Bảng tóm tắt phiếu trước khi gửi */}
+                  {activeCandidate && (
+                    <div className="space-y-1.5 border border-border-strong bg-surface p-3 text-[11px] tabular-nums">
+                      <div className="flex justify-between">
+                        <span className="text-ink-secondary">
+                          {lang === 'vi' ? 'Cửa đặt đã chọn:' : 'Selected candidate:'}
+                        </span>
+                        <strong className="text-accent-emerald">
+                          {activeCandidate.candidateUsername} ({activeCandidate.progressPercent}%)
+                        </strong>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-ink-secondary">
+                          {lang === 'vi' ? 'Số tiền trừ ví trong game:' : 'In-game wallet debit:'}
+                        </span>
+                        <CurrencyDisplay currency={numericStake} compact />
+                      </div>
+                      {payoutEstimate && (
+                        <div className="flex justify-between border-t border-border-subtle pt-1.5">
+                          <span className="text-ink-secondary">
+                            {lang === 'vi'
+                              ? 'Ước tính nhận về nếu thắng (theo quỹ hiện tại):'
+                              : 'Est. return if win (current pool):'}
+                          </span>
+                          <strong className="text-accent-emerald">
+                            {payoutEstimate.estimatedTotalPayout.toLocaleString()} Đồng (x
+                            {payoutEstimate.effectiveMultiplier})
+                          </strong>
+                        </div>
+                      )}
+                      <div className="text-[10px] text-ink-secondary">
+                        *{' '}
+                        {lang === 'vi'
+                          ? 'Tỷ lệ Parimutuel biến động theo tổng quỹ đến khi khóa kèo (>=80%). Nếu không ai đoán trúng người về nhất, hệ thống hoàn 100% tiền cược.'
+                          : 'Parimutuel odds update dynamically until lock (>=80%). 100% refunded if nobody picks the winner.'}
+                      </div>
+                    </div>
+                  )}
+
+                  {submitError && (
+                    <div className="border border-accent-crimson bg-surface p-2.5 text-accent-crimson">
+                      [ERROR // {submitError}]
+                    </div>
+                  )}
+
+                  {submitReceipt && (
+                    <div className="space-y-1 border-2 border-accent-emerald bg-surface p-3 text-accent-emerald">
+                      <div className="font-bold">
+                        [PHIẾU CƯỢC ĐÃ GHI NHẬN // ID: {submitReceipt.betId}]
+                      </div>
+                      <div className="text-[11px] text-ink-primary">
+                        {lang === 'vi'
+                          ? `Đã gửi lệnh trừ ${numericStake.toLocaleString()} Đồng vào server Minecraft cho cửa ${submitReceipt.candidateUsername}. Trạng thái: ${submitReceipt.status} (tự xác nhận sau ~3s nếu ví đủ số dư).`
+                          : `Debit command for ${numericStake.toLocaleString()} Copper sent to Minecraft server for ${submitReceipt.candidateUsername}. Status: ${submitReceipt.status}.`}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={submitting || numericStake < MIN_BET_COPPER || !activeCandidate}
+                      className="border border-border-strong bg-accent-emerald px-5 py-2 font-bold text-white hover:bg-ink-primary disabled:opacity-50"
+                    >
+                      {submitting
+                        ? lang === 'vi'
+                          ? '[ĐANG GỬI LỆNH TRỪ TIỀN...]'
+                          : '[SUBMITTING BET...]'
+                        : lang === 'vi'
+                        ? `[XÁC NHẬN ĐẶT CƯỢC // ${numericStake.toLocaleString()} ĐỒNG]`
+                        : `[CONFIRM BET // ${numericStake.toLocaleString()} COPPER]`}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

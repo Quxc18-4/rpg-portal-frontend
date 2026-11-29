@@ -28,4 +28,12 @@ export const marketApi = {
   getLicenses(params = {}) {
     return axiosClient.get('/market/licenses', { params });
   },
+
+  getLicenseBettingPool(itemId) {
+    return axiosClient.get(`/market/licenses/${encodeURIComponent(itemId)}/bets`);
+  },
+
+  placeLicenseBet(itemId, payload) {
+    return axiosClient.post(`/market/licenses/${encodeURIComponent(itemId)}/bets`, payload);
+  },
 };
