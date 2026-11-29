@@ -49,28 +49,38 @@ export default function LicenseMarketPage() {
     {
       key: 'itemId',
       header: lang === 'vi' ? 'VẬT PHẨM // MÃ GIẤY PHÉP' : 'ITEM // LICENSE ID',
-      render: (row) => (
-        <div className="space-y-1 font-mono text-xs">
-          <div className="font-sans text-sm font-bold text-ink-primary">
-            {row.displayName || row.itemId}
+      render: (row) => {
+        const racersCount = Number(row.raceStatus?.activeRacersCount || 0);
+        const isOpen = Boolean(row.raceStatus?.isBettingOpen);
+
+        return (
+          <div className="space-y-1 font-mono text-xs">
+            <div className="font-sans text-sm font-bold text-ink-primary">
+              {row.displayName || row.itemId}
+            </div>
+            <div className="text-[11px] text-ink-secondary">{row.itemId}</div>
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {row.raceStatus?.isHotRace && <StatusTag label="HOT RACE" variant="amber" />}
+              {isOpen ? (
+                <StatusTag
+                  label={lang === 'vi' ? 'MỞ CƯỢC' : 'BETTING OPEN'}
+                  variant="emerald"
+                />
+              ) : racersCount >= 2 ? (
+                <StatusTag
+                  label={lang === 'vi' ? 'KHÓA CƯỢC >=70%' : 'LOCKED >=70%'}
+                  variant="crimson"
+                />
+              ) : racersCount === 1 ? (
+                <StatusTag
+                  label={lang === 'vi' ? 'CHỜ ĐỦ 2 NGƯỜI ĐUA' : 'NEED 2 RACERS'}
+                  variant="neutral"
+                />
+              ) : null}
+            </div>
           </div>
-          <div className="text-[11px] text-ink-secondary">{row.itemId}</div>
-          <div className="flex flex-wrap gap-1 pt-0.5">
-            {row.raceStatus?.isHotRace && <StatusTag label="HOT RACE" variant="amber" />}
-            {row.raceStatus?.isBettingOpen ? (
-              <StatusTag
-                label={lang === 'vi' ? 'MỞ CƯỢC' : 'BETTING OPEN'}
-                variant="emerald"
-              />
-            ) : row.raceStatus?.activeRacersCount > 0 ? (
-              <StatusTag
-                label={lang === 'vi' ? 'KHÓA CƯỢC >=80%' : 'LOCKED >=80%'}
-                variant="crimson"
-              />
-            ) : null}
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'winnersAndRacers',
@@ -181,7 +191,7 @@ export default function LicenseMarketPage() {
               <div
                 style={{ width: `${Math.min(100, Math.max(0, leaderPct))}%` }}
                 className={`h-1.5 ${
-                  leaderPct >= 80 ? 'bg-accent-crimson' : 'bg-accent-emerald'
+                  leaderPct >= 70 ? 'bg-accent-crimson' : 'bg-accent-emerald'
                 }`}
               />
             </div>
@@ -198,9 +208,9 @@ export default function LicenseMarketPage() {
       align: 'right',
       render: (row) => {
         const isOpen = Boolean(row.raceStatus?.isBettingOpen);
-        const hasRacers = Number(row.raceStatus?.activeRacersCount || 0) > 0;
+        const racersCount = Number(row.raceStatus?.activeRacersCount || 0);
 
-        if (!hasRacers) {
+        if (racersCount === 0) {
           return (
             <span className="font-mono text-[11px] text-ink-secondary">
               {lang === 'vi' ? '[CHƯA MỞ KÈO]' : '[NO POOL]'}
@@ -230,8 +240,12 @@ export default function LicenseMarketPage() {
             <span className="text-[10px] text-ink-secondary">
               {isOpen
                 ? lang === 'vi'
-                  ? 'Khóa ở >= 80%'
-                  : 'Locks at >= 80%'
+                  ? 'Khóa ở >= 70%'
+                  : 'Locks at >= 70%'
+                : racersCount < 2
+                ? lang === 'vi'
+                  ? 'Cần >= 2 người đua'
+                  : 'Needs >= 2 racers'
                 : lang === 'vi'
                 ? 'Đã khóa nhận cược'
                 : 'Betting locked'}
@@ -301,8 +315,8 @@ export default function LicenseMarketPage() {
           <div className="border border-border-strong bg-subheader px-4 py-2.5 font-mono text-xs text-ink-primary">
             <strong>[PARIMUTUEL RULES]:</strong>{' '}
             {lang === 'vi'
-              ? 'Đặt cược bằng tiền trong game vào người chơi đạt 100% mốc giấy phép sớm nhất. Kèo tự động khóa khi người dẫn đầu đạt >= 80%. Phí sàn tiêu hủy 5%, chia 95% quỹ thua cho người đoán trúng; hoàn 100% nếu không ai đoán trúng người về nhất.'
-              : 'Bet in-game currency on the first player to reach 100% license target. Pools lock automatically when leader reaches >= 80%. 5% burn tax; 95% of losing pool is shared among winners, or 100% refunded if nobody picks the winner.'}
+              ? 'Đặt cược vào người chơi đạt 100% mốc giấy phép sớm nhất (cần >= 2 người đua, cấm tự cược & đánh 2 đầu, trần 50 Vàng/kỳ). Kèo khóa ở >= 70%. Thuế tiêu hủy lũy tiến 5%–12%, trần thưởng tối đa x5.0; hoàn 95% (5% tiêu hủy) nếu không ai đoán trúng.'
+              : 'Bet on the first racer to reach 100% license target (requires >= 2 racers, no self-betting or hedging, 50 Gold cap/round). Locks at >= 70%. Progressive 5%–12% burn tax, x5.0 max payout cap; 95% refunded (5% burned) if nobody picks the winner.'}
           </div>
 
           <FilterToolbar
