@@ -30,6 +30,12 @@ export const PRIMARY_NAV_ITEMS = [
     label: { vi: 'GIAO DỊCH', en: 'TRADES' },
   },
   {
+    key: 'world',
+    path: '/world',
+    minRole: 'USER',
+    label: { vi: 'THẾ GIỚI', en: 'WORLD' },
+  },
+  {
     key: 'operator',
     path: '/operator',
     minRole: 'MODERATOR',

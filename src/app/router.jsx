@@ -15,6 +15,7 @@ import OperatorShopOrdersPage from '../pages/operator/OperatorShopOrdersPage';
 import EconomyAuditPage from '../pages/operator/EconomyAuditPage';
 import PlayerInspectPage from '../pages/operator/PlayerInspectPage';
 import WebshopPage from '../pages/shop/WebshopPage';
+import WorldAtlasPage from '../pages/world/WorldAtlasPage';
 
 const router = createBrowserRouter([
   {
@@ -97,6 +98,14 @@ const router = createBrowserRouter([
         ),
       },
       { path: 'shop', element: <WebshopPage /> },
+      {
+        path: 'world',
+        element: (
+          <ProtectedRoute minRole="USER">
+            <WorldAtlasPage />
+          </ProtectedRoute>
+        ),
+      },
     ],
   },
 ]);
