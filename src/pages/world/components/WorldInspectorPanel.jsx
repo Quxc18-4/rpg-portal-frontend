@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import StatusTag from '../../../components/ui/StatusTag';
 import { formatDateTime } from '../../../utils/date.util';
+import { getTerritoryRadius } from '../../../utils/worldLocalization.util';
 
 const PRIORITY_RANK = {
   SAFEZONE: 1,
@@ -8,13 +9,6 @@ const PRIORITY_RANK = {
   DEN: 3,
   ZONE: 4,
 };
-
-function getEffectiveRadius(item, kind) {
-  if (kind === 'SAFEZONE') return Number(item.radius || 50);
-  if (kind === 'WAYSTONE') return Number(item.radius || 50);
-  if (kind === 'DEN') return 150;
-  return Number(item.radius || 100);
-}
 
 function formatCountdown(ms) {
   const totalSec = Math.max(0, Math.floor(Number(ms || 0) / 1000));
@@ -52,10 +46,9 @@ export default function WorldInspectorPanel({
 
   const coords = entity.coordinates;
   const selfRank = PRIORITY_RANK[entity.kind] || 4;
-  const selfRadius = getEffectiveRadius(entity, entity.kind);
+  const selfRadius = getTerritoryRadius(entity, entity.kind);
   const selfWorld = entity.world || coords?.world || 'world';
 
-  // Tính toán giao cắt lãnh thổ theo thứ bậc Safezone -> Waystone -> Den/Rift -> Zone
   const overriddenBy = [];
   const suppressing = [];
 
@@ -66,7 +59,7 @@ export default function WorldInspectorPanel({
       const otherWorld = other.world || other.coordinates.world || 'world';
       if (otherWorld !== selfWorld) continue;
 
-      const otherRadius = getEffectiveRadius(other, other.kind);
+      const otherRadius = getTerritoryRadius(other, other.kind);
       const dist = Math.hypot(
         coords.x - other.coordinates.x,
         coords.z - other.coordinates.z
@@ -76,7 +69,13 @@ export default function WorldInspectorPanel({
 
       const otherRank = PRIORITY_RANK[other.kind] || 4;
       const label =
-        other.displayName || other.customName || other.mobType || other.waystoneId || other.id;
+        other.localizedName ||
+        other.localizedMob ||
+        other.displayName ||
+        other.customName ||
+        other.mobType ||
+        other.waystoneId ||
+        other.id;
 
       if (otherRank < selfRank) {
         overriddenBy.push({ kind: other.kind, label, overlapBlocks });
@@ -88,6 +87,14 @@ export default function WorldInspectorPanel({
 
   const isUnderground =
     entity.layer === 'UNDERGROUND' || Boolean(entity.isRift) || (coords?.y ?? 64) < 50;
+
+  const title =
+    entity.localizedName ||
+    entity.localizedMob ||
+    entity.displayName ||
+    entity.customName ||
+    entity.mobType ||
+    entity.id;
 
   return (
     <div className="border-2 border-border-strong bg-surface/95 p-4 font-mono text-xs shadow-lg backdrop-blur-xs tabular-nums">
@@ -104,12 +111,12 @@ export default function WorldInspectorPanel({
               }
               variant={
                 entity.kind === 'SAFEZONE'
-                  ? 'emerald'
-                  : entity.kind === 'DEN'
                   ? 'amber'
-                  : entity.kind === 'ZONE'
+                  : entity.kind === 'DEN'
                   ? 'crimson'
-                  : 'neutral'
+                  : entity.kind === 'ZONE'
+                  ? 'neutral'
+                  : 'emerald'
               }
             />
             {coords && (
@@ -129,18 +136,17 @@ export default function WorldInspectorPanel({
         </div>
 
         <div>
-          <h3 className="font-sans text-base font-bold text-ink-primary">
-            {entity.displayName || entity.customName || entity.mobType || entity.id}
-          </h3>
-          {entity.familyName && (
+          <h3 className="font-sans text-base font-bold text-ink-primary">{title}</h3>
+          {(entity.localizedFamily || entity.familyName) && (
             <div className="mt-0.5 text-[11px] text-ink-secondary">
               {lang === 'vi' ? 'Họ quái vật:' : 'Monster Family:'}{' '}
-              <strong className="text-ink-primary">{entity.familyName}</strong>
+              <strong className="text-ink-primary">
+                {entity.localizedFamily || entity.familyName}
+              </strong>
             </div>
           )}
         </div>
 
-        {/* Tọa độ & nút copy */}
         {coords ? (
           <div className="border border-border-strong bg-canvas p-2.5">
             <div className="text-[10px] text-ink-secondary">
@@ -167,7 +173,6 @@ export default function WorldInspectorPanel({
           </div>
         )}
 
-        {/* Chi tiết từng loại thực thể */}
         {entity.kind === 'ZONE' && (
           <div className="space-y-2 border-t border-border-subtle pt-2.5">
             <div className="flex justify-between">
@@ -180,12 +185,16 @@ export default function WorldInspectorPanel({
             <div className="flex justify-between">
               <span className="text-ink-secondary">{lang === 'vi' ? 'Cấp độ / Bán kính:' : 'Level / Radius:'}</span>
               <strong>
-                Lv.{entity.level} • {entity.radius} blocks
+                Lv.{entity.level} • {selfRadius} blocks
               </strong>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Cách thành chính:' : 'From Main City:'}</span>
-              <strong>{entity.distanceFromMainCity} blocks</strong>
+              <span className="text-ink-secondary">
+                {lang === 'vi' ? 'Thành chính gần nhất:' : 'Nearest Town:'}
+              </span>
+              <strong>
+                {entity.nearestTown?.cityName} ({entity.nearestTown?.distance}m)
+              </strong>
             </div>
             {entity.state === 'DEAD_ZONE' ? (
               <div className="border border-border-strong bg-canvas p-2 text-[11px] text-ink-secondary">
@@ -231,18 +240,16 @@ export default function WorldInspectorPanel({
               <strong>{entity.tier} • 150 blocks</strong>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Trạng thái:' : 'State:'}</span>
-              <strong>{entity.state}</strong>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Quái chủ đạo / Cấp:' : 'Mob / Level:'}</span>
+              <span className="text-ink-secondary">
+                {lang === 'vi' ? 'Thành chính gần nhất:' : 'Nearest Town:'}
+              </span>
               <strong>
-                {entity.mobType || 'Unknown'} (Lv.{entity.level})
+                {entity.nearestTown?.cityName} ({entity.nearestTown?.distance}m)
               </strong>
             </div>
             <div className="flex justify-between">
               <span className="text-ink-secondary">{lang === 'vi' ? 'Thời gian còn lại:' : 'Time Remaining:'}</span>
-              <strong className="text-accent-amber">
+              <strong className="text-accent-crimson">
                 {formatCountdown(entity.remainingMs)}
               </strong>
             </div>
@@ -254,18 +261,13 @@ export default function WorldInspectorPanel({
             <div className="flex justify-between">
               <span className="text-ink-secondary">{lang === 'vi' ? 'Phân loại:' : 'Category:'}</span>
               <StatusTag
-                label={entity.isOutpost ? 'OUTPOST' : 'MAIN CITY'}
-                variant="emerald"
+                label={entity.isOutpost ? 'OUTPOST' : 'MAIN TOWN'}
+                variant="amber"
               />
             </div>
             <div className="flex justify-between">
               <span className="text-ink-secondary">{lang === 'vi' ? 'Bán kính bảo vệ:' : 'Protection Radius:'}</span>
-              <strong>{entity.radius} blocks</strong>
-            </div>
-            <div className="text-[11px] text-ink-secondary">
-              {lang === 'vi'
-                ? 'Chặn hoàn toàn xây dựng (trừ Admin) và triệt tiêu quái/Zone/Den.'
-                : 'Blocks all building (except Admin) and prevents mob/Zone/Den spawns.'}
+              <strong>{selfRadius} blocks</strong>
             </div>
           </div>
         )}
@@ -277,20 +279,15 @@ export default function WorldInspectorPanel({
               <strong>{entity.ownerName}</strong>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Phí dịch chuyển:' : 'Visit Fee:'}</span>
-              <strong className="text-accent-emerald">{entity.visitFee?.formatted}</strong>
+              <span className="text-ink-secondary">{lang === 'vi' ? 'Quyền truy cập:' : 'Access:'}</span>
+              <StatusTag
+                label={entity.accessLevel}
+                variant={entity.accessLevel === 'PRIVATE' ? 'crimson' : 'emerald'}
+              />
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Bảo vệ lãnh thổ:' : 'Protection:'}</span>
-              <strong>
-                {entity.blockProtection?.current
-                  ? lang === 'vi'
-                    ? 'Chặn quái + Khóa Block'
-                    : 'Anti-Spawn + Block Lock'
-                  : lang === 'vi'
-                  ? 'Chặn quái spawn'
-                  : 'Anti-Spawn Only'}
-              </strong>
+              <span className="text-ink-secondary">{lang === 'vi' ? 'Phí dịch chuyển:' : 'Visit Fee:'}</span>
+              <strong className="text-accent-emerald">{entity.visitFee?.formatted}</strong>
             </div>
             {entity.taxStatus?.expiryTime > 0 && (
               <div className="flex justify-between">
@@ -301,7 +298,6 @@ export default function WorldInspectorPanel({
           </div>
         )}
 
-        {/* Thông tin giao cắt & ghi đè lãnh thổ */}
         {overriddenBy.length > 0 && (
           <div className="space-y-1 border-2 border-accent-crimson bg-canvas p-2.5 text-[11px]">
             <div className="font-bold text-accent-crimson">

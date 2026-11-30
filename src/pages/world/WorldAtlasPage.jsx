@@ -3,28 +3,26 @@ import { Link } from 'react-router-dom';
 import { worldApi } from '../../api/services/world.api';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useLanguage } from '../../hooks/useLanguage';
-import { formatDateTime } from '../../utils/date.util';
-import DataTable from '../../components/ui/DataTable';
+import {
+  getFamilyLocalizedName,
+  getMobLocalizedName,
+  getZoneLocalizedName,
+  resolveNearestMainCity,
+} from '../../utils/worldLocalization.util';
 import StatusTag from '../../components/ui/StatusTag';
 import WorldRadarCanvas from './components/WorldRadarCanvas';
 import WorldInspectorPanel from './components/WorldInspectorPanel';
-
-function formatCountdown(ms) {
-  const totalSec = Math.max(0, Math.floor(Number(ms || 0) / 1000));
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  if (mins >= 60) {
-    const hrs = Math.floor(mins / 60);
-    return `${hrs}h ${mins % 60}m`;
-  }
-  return `${mins}m ${String(secs).padStart(2, '0')}s`;
-}
+import WorldZonesTab from './components/WorldZonesTab';
+import WorldDensTab from './components/WorldDensTab';
+import WorldEcosystemsTab from './components/WorldEcosystemsTab';
+import WorldWaystonesTab from './components/WorldWaystonesTab';
+import WorldSafezonesTab from './components/WorldSafezonesTab';
 
 export default function WorldAtlasPage() {
   const { lang } = useLanguage();
 
   const [selectedWorld, setSelectedWorld] = useState('world');
-  const [layerFilter, setLayerFilter] = useState('ALL'); // 'ALL' | 'SURFACE' | 'UNDERGROUND'
+  const [layerFilter, setLayerFilter] = useState('ALL');
   const [showLayers, setShowLayers] = useState({
     safezones: true,
     zones: true,
@@ -36,7 +34,6 @@ export default function WorldAtlasPage() {
   const [focusTarget, setFocusTarget] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Phím ESC để thoát chế độ bản đồ toàn màn hình
   useEffect(() => {
     if (!isFullscreen) return undefined;
     const handleKeyDown = (e) => {
@@ -77,8 +74,8 @@ export default function WorldAtlasPage() {
   } = useAsyncData(() => worldApi.getWaystones(), []);
 
   const allSafezones = Array.isArray(safezonesData?.safezones) ? safezonesData.safezones : [];
-  const allZones = Array.isArray(zonesData?.zones) ? zonesData.zones : [];
-  const allDens = Array.isArray(densData?.dens) ? densData.dens : [];
+  const rawZones = Array.isArray(zonesData?.zones) ? zonesData.zones : [];
+  const rawDens = Array.isArray(densData?.dens) ? densData.dens : [];
   const allEcosystems = Array.isArray(ecosystemsData?.ecosystems)
     ? ecosystemsData.ecosystems
     : [];
@@ -87,36 +84,56 @@ export default function WorldAtlasPage() {
   const isVipIntelUnlocked = Boolean(zonesData?.isVipIntelUnlocked);
   const hiddenLowStageCount = Number(zonesData?.hiddenLowStageCount || 0);
 
+  // Chuẩn hóa tên Việt/Anh theo All_camp.yml + tính thành chính (!isOutpost) gần nhất
+  const enrichedZones = rawZones.map((z) => ({
+    ...z,
+    localizedName: getZoneLocalizedName(z.configId, z.growthStage, lang),
+    localizedFamily: getFamilyLocalizedName(z.familyId, lang),
+    nearestTown: resolveNearestMainCity(
+      z.world,
+      z.coordinates?.x,
+      z.coordinates?.z,
+      allSafezones
+    ),
+  }));
+
+  const enrichedDens = rawDens.map((d) => ({
+    ...d,
+    localizedMob: getMobLocalizedName(d.mobType, lang),
+    nearestTown: resolveNearestMainCity(
+      d.world,
+      d.coordinates?.x,
+      d.coordinates?.z,
+      allSafezones
+    ),
+  }));
+
   const worldOptions = Array.from(
     new Set([
       'world',
       ...allSafezones.map((s) => s.world).filter(Boolean),
-      ...allZones.map((z) => z.world).filter(Boolean),
-      ...allDens.map((d) => d.world).filter(Boolean),
+      ...enrichedZones.map((z) => z.world).filter(Boolean),
+      ...enrichedDens.map((d) => d.world).filter(Boolean),
     ])
   );
 
   const matchesLayer = (layer) => layerFilter === 'ALL' || layer === layerFilter;
 
   const filteredSafezones = allSafezones.filter((sz) => sz.world === selectedWorld);
-
-  const filteredZones = allZones.filter(
+  const filteredZones = enrichedZones.filter(
     (z) => z.world === selectedWorld && matchesLayer(z.layer)
   );
-
-  const filteredDens = allDens.filter((d) => {
+  const filteredDens = enrichedDens.filter((d) => {
     if (d.world !== selectedWorld) return false;
     const denLayer = d.isRift || (d.coordinates?.y ?? 64) < 50 ? 'UNDERGROUND' : 'SURFACE';
     return matchesLayer(denLayer);
   });
-
   const filteredWaystones = allWaystones.filter((ws) => {
     if (!ws.coordinates) return true;
     if (ws.coordinates.world !== selectedWorld) return false;
     return matchesLayer(ws.coordinates.layer);
   });
 
-  // Gom toàn bộ thực thể đang hiển thị để tính giao cắt lãnh thổ trong Inspector
   const allTerritoriesForInspector = [
     ...filteredSafezones.map((s) => ({ ...s, kind: 'SAFEZONE' })),
     ...filteredWaystones.map((w) => ({ ...w, kind: 'WAYSTONE' })),
@@ -146,271 +163,6 @@ export default function WorldAtlasPage() {
     reloadWaystones();
   };
 
-  const zoneColumns = [
-    {
-      key: 'name',
-      header: lang === 'vi' ? 'VÙNG QUÁI // HỌ QUÁI' : 'ZONE // MONSTER FAMILY',
-      render: (row) => {
-        const isCave = row.layer === 'UNDERGROUND';
-        return (
-          <div className="space-y-0.5 font-mono text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <StatusTag
-                label={isCave ? 'CAVE (Y<50)' : 'SURFACE'}
-                variant={isCave ? 'neutral' : 'crimson'}
-              />
-              <span className="font-sans text-sm font-bold text-ink-primary">
-                {row.displayName}
-              </span>
-              {row.vipExclusive && <StatusTag label="VIP INTEL" variant="amber" />}
-              {row.hasActiveBoss && <StatusTag label="BOSS ACTIVE" variant="crimson" />}
-            </div>
-            <div className="text-[11px] text-ink-secondary">
-              {row.familyName || row.configId}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'level',
-      header: lang === 'vi' ? 'CẤP ĐỘ // BÁN KÍNH' : 'LEVEL // RADIUS',
-      render: (row) => (
-        <div className="font-mono text-xs tabular-nums">
-          <div className="font-bold text-ink-primary">Lv.{row.level}</div>
-          <div className="text-[11px] text-ink-secondary">
-            R={row.radius}m • {row.distanceFromMainCity}m
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'stage',
-      header: lang === 'vi' ? 'GIAI ĐOẠN // TIẾN ĐỘ' : 'STAGE // PROGRESS',
-      render: (row) => {
-        const isDead = row.state === 'DEAD_ZONE';
-        return (
-          <div className="space-y-1 font-mono text-xs tabular-nums">
-            <StatusTag
-              label={isDead ? 'DEAD_ZONE (15m)' : `${row.state} // STAGE ${row.growthStage}`}
-              variant={isDead ? 'neutral' : row.growthStage >= 4 ? 'crimson' : 'amber'}
-            />
-            <div className="text-[11px] text-ink-secondary">
-              {isDead
-                ? `${lang === 'vi' ? 'Còn lại:' : 'Despawns:'} ${formatCountdown(
-                    row.deadRemainingMs
-                  )}`
-                : `${row.progress?.killed ?? 0} / ${row.progress?.objective ?? 100}`}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'coords',
-      header: lang === 'vi' ? 'TỌA ĐỘ' : 'COORDINATES',
-      render: (row) => (
-        <span className="font-mono text-xs font-bold text-ink-primary tabular-nums">
-          {Math.round(row.coordinates.x)}, {Math.round(row.coordinates.y)},{' '}
-          {Math.round(row.coordinates.z)}
-        </span>
-      ),
-    },
-    {
-      key: 'action',
-      align: 'right',
-      header: 'RADAR',
-      render: (row) => (
-        <button
-          type="button"
-          onClick={() => handleLocateOnMap(row, 'ZONE')}
-          className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold hover:bg-subheader"
-        >
-          [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
-        </button>
-      ),
-    },
-  ];
-
-  const denColumns = [
-    {
-      key: 'mobType',
-      header: lang === 'vi' ? 'Ổ QUÁI / RÃNH NỨT' : 'DEN / RIFT',
-      render: (row) => (
-        <div className="space-y-0.5 font-mono text-xs">
-          <div className="flex items-center gap-1.5">
-            <StatusTag
-              label={row.isRift ? 'RIFT (CAVE)' : 'DEN (SURFACE)'}
-              variant={row.isRift ? 'crimson' : 'amber'}
-            />
-            <span className="font-sans text-sm font-bold text-ink-primary">
-              {row.mobType || 'Unknown'}
-            </span>
-          </div>
-          <div className="text-[11px] text-ink-secondary">
-            Tier: {row.tier} • Lv.{row.level} • Aura 150m
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'state',
-      header: lang === 'vi' ? 'TRẠNG THÁI // HẾT HẠN' : 'STATE // EXPIRES',
-      render: (row) => (
-        <div className="space-y-0.5 font-mono text-xs tabular-nums">
-          <StatusTag
-            label={row.state}
-            variant={row.state === 'ACTIVE' ? 'crimson' : 'neutral'}
-          />
-          <div className="text-[11px] text-accent-amber">
-            {formatCountdown(row.remainingMs)}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'coords',
-      header: lang === 'vi' ? 'TỌA ĐỘ // KHOẢNG CÁCH' : 'COORDINATES // DIST',
-      render: (row) => (
-        <div className="font-mono text-xs tabular-nums">
-          <div className="font-bold text-ink-primary">
-            {Math.round(row.coordinates.x)}, {Math.round(row.coordinates.y)},{' '}
-            {Math.round(row.coordinates.z)}
-          </div>
-          <div className="text-[11px] text-ink-secondary">
-            {row.distanceFromMainCity} blocks
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'action',
-      align: 'right',
-      header: 'RADAR',
-      render: (row) => (
-        <button
-          type="button"
-          onClick={() => handleLocateOnMap(row, 'DEN')}
-          className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold hover:bg-subheader"
-        >
-          [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
-        </button>
-      ),
-    },
-  ];
-
-  const waystoneColumns = [
-    {
-      key: 'name',
-      header: lang === 'vi' ? 'TRỤ DỊCH CHUYỂN // CHỦ SỞ HỮU' : 'WAYSTONE // OWNER',
-      render: (row) => (
-        <div className="font-mono text-xs">
-          <div className="font-sans text-sm font-bold text-ink-primary">
-            {row.customName || row.waystoneId}
-          </div>
-          <div className="text-[11px] text-ink-secondary">
-            Owner: <strong>{row.ownerName}</strong> • Lv.{row.level}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'fee',
-      header: lang === 'vi' ? 'PHÍ DỊCH CHUYỂN' : 'VISIT FEE',
-      render: (row) => (
-        <span className="font-mono text-xs font-bold text-accent-emerald tabular-nums">
-          {row.visitFee?.formatted || '0 Đồng'}
-        </span>
-      ),
-    },
-    {
-      key: 'coords',
-      header: lang === 'vi' ? 'TỌA ĐỘ // QUYỀN TRUY CẬP' : 'COORDINATES // ACCESS',
-      render: (row) => (
-        <div className="space-y-0.5 font-mono text-xs tabular-nums">
-          <StatusTag
-            label={row.accessLevel}
-            variant={row.accessLevel === 'PUBLIC' ? 'neutral' : 'emerald'}
-          />
-          {row.coordinates ? (
-            <div className="font-bold text-ink-primary">
-              [{row.coordinates.world}] {row.coordinates.x}, {row.coordinates.y},{' '}
-              {row.coordinates.z}
-            </div>
-          ) : (
-            <div className="text-[11px] text-ink-secondary">
-              {lang === 'vi' ? '[ẨN TỌA ĐỘ CÔNG KHAI]' : '[COORDINATES HIDDEN]'}
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'action',
-      align: 'right',
-      header: 'RADAR',
-      render: (row) =>
-        row.coordinates ? (
-          <button
-            type="button"
-            onClick={() => handleLocateOnMap(row, 'WAYSTONE')}
-            className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold hover:bg-subheader"
-          >
-            [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
-          </button>
-        ) : (
-          <span className="font-mono text-[10px] text-ink-secondary">—</span>
-        ),
-    },
-  ];
-
-  const safezoneColumns = [
-    {
-      key: 'name',
-      header: lang === 'vi' ? 'KHU AN TOÀN' : 'SAFEZONE',
-      render: (row) => (
-        <div className="flex items-center gap-2 font-mono text-xs">
-          <StatusTag
-            label={row.isOutpost ? 'OUTPOST' : 'MAIN CITY'}
-            variant="emerald"
-          />
-          <span className="font-sans text-sm font-bold text-ink-primary">{row.displayName}</span>
-        </div>
-      ),
-    },
-    {
-      key: 'radius',
-      header: lang === 'vi' ? 'BÁN KÍNH BẢO VỆ' : 'RADIUS',
-      render: (row) => (
-        <span className="font-mono text-xs font-bold tabular-nums">{row.radius} blocks</span>
-      ),
-    },
-    {
-      key: 'coords',
-      header: lang === 'vi' ? 'TỌA ĐỘ' : 'COORDINATES',
-      render: (row) => (
-        <span className="font-mono text-xs font-bold tabular-nums">
-          {Math.round(row.coordinates.x)}, {Math.round(row.coordinates.y)},{' '}
-          {Math.round(row.coordinates.z)}
-        </span>
-      ),
-    },
-    {
-      key: 'action',
-      align: 'right',
-      header: 'RADAR',
-      render: (row) => (
-        <button
-          type="button"
-          onClick={() => handleLocateOnMap(row, 'SAFEZONE')}
-          className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold hover:bg-subheader"
-        >
-          [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
-        </button>
-      ),
-    },
-  ];
-
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -432,7 +184,6 @@ export default function WorldAtlasPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-          {/* Chọn chiều không gian */}
           <select
             value={selectedWorld}
             onChange={(e) => setSelectedWorld(e.target.value)}
@@ -445,7 +196,6 @@ export default function WorldAtlasPage() {
             ))}
           </select>
 
-          {/* Chọn tầng độ cao */}
           <div className="flex border border-border-strong bg-canvas">
             {[
               { key: 'ALL', label: lang === 'vi' ? 'TẤT CẢ TẦNG' : 'ALL LAYERS' },
@@ -477,7 +227,7 @@ export default function WorldAtlasPage() {
         </div>
       </div>
 
-      {/* Thông báo VIP Intel nếu tài khoản thường có Zone Stage 1-2 đang ẩn */}
+      {/* Banner VIP Intel */}
       {!isVipIntelUnlocked && hiddenLowStageCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border border-accent-amber bg-surface px-4 py-2.5 font-mono text-xs">
           <span className="text-ink-primary">
@@ -495,15 +245,12 @@ export default function WorldAtlasPage() {
         </div>
       )}
 
-      {/* Khối Bản đồ Radar Full-Width (hỗ trợ mở rộng toàn màn hình) */}
+      {/* Khối Bản đồ Radar */}
       <div
         className={
-          isFullscreen
-            ? 'fixed inset-0 z-50 flex flex-col bg-canvas p-3'
-            : 'space-y-2'
+          isFullscreen ? 'fixed inset-0 z-50 flex flex-col bg-canvas p-3' : 'space-y-2'
         }
       >
-        {/* Bộ công tắc lớp hiển thị trên Radar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-subheader px-4 py-2 font-mono text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-bold text-ink-primary">
@@ -541,7 +288,6 @@ export default function WorldAtlasPage() {
           </span>
         </div>
 
-        {/* Bản đồ Radar + Thẻ Inspector nổi bên phải */}
         <div className="relative">
           <WorldRadarCanvas
             safezones={showLayers.safezones ? filteredSafezones : []}
@@ -569,7 +315,7 @@ export default function WorldAtlasPage() {
         </div>
       </div>
 
-      {/* Thanh chuyển tab danh mục dữ liệu bên dưới */}
+      {/* Thanh chuyển Tab */}
       <div className="flex flex-wrap gap-1 border-b-2 border-border-strong pt-2 font-mono text-xs">
         {[
           {
@@ -612,126 +358,48 @@ export default function WorldAtlasPage() {
         ))}
       </div>
 
-      {/* Nội dung từng Tab */}
+      {/* Nội dung từng Tab đã tách module */}
       {activeTab === 'ZONES' && (
-        <DataTable
-          columns={zoneColumns}
-          rows={filteredZones}
-          rowKey={(row, idx) => row.id || idx}
+        <WorldZonesTab
+          zones={filteredZones}
           loading={zonesLoading}
+          onLocateOnMap={handleLocateOnMap}
+          lang={lang}
         />
       )}
 
       {activeTab === 'DENS' && (
-        <DataTable
-          columns={denColumns}
-          rows={filteredDens}
-          rowKey={(row, idx) => row.id || idx}
+        <WorldDensTab
+          dens={filteredDens}
           loading={densLoading}
+          onLocateOnMap={handleLocateOnMap}
+          lang={lang}
         />
       )}
 
       {activeTab === 'ECOSYSTEMS' && (
-        <div>
-          {ecosystemsLoading ? (
-            <div className="border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
-              [LOADING MONSTER ECOSYSTEMS...]
-            </div>
-          ) : allEcosystems.length === 0 ? (
-            <div className="border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
-              [NO ECOSYSTEM RECORDS]
-            </div>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 font-mono text-xs tabular-nums">
-              {allEcosystems.map((eco) => {
-                const speciesEntries = Object.entries(eco.populations || {});
-                return (
-                  <div
-                    key={eco.id}
-                    className={`flex flex-col justify-between border-2 bg-surface p-4 ${
-                      eco.isExtinct ? 'border-accent-crimson' : 'border-border-strong'
-                    }`}
-                  >
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2">
-                        <span className="font-sans text-sm font-bold uppercase text-ink-primary">
-                          {eco.displayName}
-                        </span>
-                        <StatusTag
-                          label={eco.isExtinct ? 'TUYỆT CHỦNG // BOSS EVENT' : 'ACTIVE'}
-                          variant={eco.isExtinct ? 'crimson' : 'emerald'}
-                        />
-                      </div>
-
-                      {eco.isExtinct && (
-                        <div className="border border-accent-crimson bg-canvas p-2.5 text-[11px] text-accent-crimson">
-                          <strong>[CẢNH BÁO BOSS THẾ GIỚI]:</strong>{' '}
-                          {lang === 'vi'
-                            ? 'Họ quái đã bị săn cạn, kích hoạt Boss Thế Giới! Quân số sẽ đặt lại sau khi Boss bị tiêu diệt.'
-                            : 'Family hunted to extinction, triggering World Boss! Population resets once Boss is slain.'}
-                          {eco.extinctSince > 0 && (
-                            <div className="mt-1 text-[10px] text-ink-secondary">
-                              {lang === 'vi' ? 'Thời điểm:' : 'Since:'}{' '}
-                              {formatDateTime(eco.extinctSince, lang)}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="space-y-1.5">
-                        {speciesEntries.map(([speciesId, count]) => (
-                          <div
-                            key={speciesId}
-                            className="flex items-center justify-between border-b border-border-subtle/60 pb-1 last:border-b-0"
-                          >
-                            <span className="text-ink-secondary">{speciesId}</span>
-                            <strong
-                              className={
-                                Number(count) <= 0 ? 'text-accent-crimson' : 'text-ink-primary'
-                              }
-                            >
-                              {Number(count || 0).toLocaleString('vi-VN')}
-                            </strong>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between border-t border-border-strong pt-2 font-bold">
-                      <span className="text-ink-secondary">
-                        {lang === 'vi' ? 'TỔNG QUÂN SỐ:' : 'TOTAL POPULATION:'}
-                      </span>
-                      <span
-                        className={
-                          eco.isExtinct ? 'text-accent-crimson' : 'text-accent-emerald'
-                        }
-                      >
-                        {Number(eco.totalPopulation || 0).toLocaleString('vi-VN')}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <WorldEcosystemsTab
+          ecosystems={allEcosystems}
+          loading={ecosystemsLoading}
+          lang={lang}
+        />
       )}
 
       {activeTab === 'WAYSTONES' && (
-        <DataTable
-          columns={waystoneColumns}
-          rows={allWaystones}
-          rowKey={(row, idx) => row.id || idx}
+        <WorldWaystonesTab
+          waystones={allWaystones}
           loading={waystonesLoading}
+          onLocateOnMap={handleLocateOnMap}
+          lang={lang}
         />
       )}
 
       {activeTab === 'SAFEZONES' && (
-        <DataTable
-          columns={safezoneColumns}
-          rows={filteredSafezones}
-          rowKey={(row, idx) => row.id || idx}
+        <WorldSafezonesTab
+          safezones={filteredSafezones}
           loading={safezonesLoading}
+          onLocateOnMap={handleLocateOnMap}
+          lang={lang}
         />
       )}
     </div>
