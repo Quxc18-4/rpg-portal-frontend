@@ -1,15 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 
-const ZOOM_LEVELS = [0.15, 0.25, 0.5, 1, 2];
+const MIN_ZOOM = 0.08;
+const MAX_ZOOM = 4.0;
+const DEN_SUPPRESSION_RADIUS = 150;
+const DEFAULT_WAYSTONE_RADIUS = 50;
 
 function getNiceGridStep(zoom) {
   const targetPx = 110;
   const rawBlocks = targetPx / zoom;
-  const steps = [32, 64, 100, 128, 250, 500, 1000, 2000, 5000];
+  const steps = [16, 32, 64, 100, 128, 250, 500, 1000, 2000, 5000];
   for (const s of steps) {
     if (s >= rawBlocks) return s;
   }
   return 5000;
+}
+
+function createDiagonalHatchPattern(ctx, strokeStyle = 'rgba(20, 20, 22, 0.34)') {
+  const tile = document.createElement('canvas');
+  tile.width = 10;
+  tile.height = 10;
+  const tCtx = tile.getContext('2d');
+  if (!tCtx) return null;
+
+  tCtx.strokeStyle = strokeStyle;
+  tCtx.lineWidth = 1.25;
+  tCtx.beginPath();
+  tCtx.moveTo(-2, 10);
+  tCtx.lineTo(10, -2);
+  tCtx.moveTo(0, 12);
+  tCtx.lineTo(12, 0);
+  tCtx.stroke();
+
+  return ctx.createPattern(tile, 'repeat');
 }
 
 export default function WorldRadarCanvas({
@@ -20,45 +42,102 @@ export default function WorldRadarCanvas({
   selectedEntity,
   onSelectEntity,
   focusTarget,
+  isFullscreen = false,
+  onToggleFullscreen,
   lang = 'vi',
 }) {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
-  const dragRef = useRef({ dragging: false, startX: 0, startY: 0, originX: 0, originZ: 0, moved: false });
+  const offscreenRef = useRef(null);
+  const dragRef = useRef({
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originZ: 0,
+    moved: false,
+  });
 
-  // Tâm camera tính theo tọa độ block (X, Z) trong Minecraft
   const [camera, setCamera] = useState({ x: 0, z: 0, zoom: 0.25 });
+  const [prevFocusTarget, setPrevFocusTarget] = useState(focusTarget);
   const [hoverCoords, setHoverCoords] = useState({ x: 0, z: 0 });
-  const [canvasSize, setCanvasSize] = useState({ width: 800, height: 500 });
+  const [canvasSize, setCanvasSize] = useState({ width: 1100, height: 680 });
 
-  // Tự động co giãn Canvas theo khung chứa
+  // Lưu ref camera & kích thước để listener wheel không passive luôn đọc đúng giá trị mới nhất
+  const viewStateRef = useRef({ camera, canvasSize });
+  useEffect(() => {
+    viewStateRef.current = { camera, canvasSize };
+  }, [camera, canvasSize]);
+
+  // Cập nhật tâm bản đồ khi người chơi bấm [BẢN ĐỒ] từ danh sách bên dưới
+  if (focusTarget !== prevFocusTarget) {
+    setPrevFocusTarget(focusTarget);
+    if (focusTarget && typeof focusTarget.x === 'number' && typeof focusTarget.z === 'number') {
+      setCamera((prev) => ({
+        ...prev,
+        x: focusTarget.x,
+        z: focusTarget.z,
+        zoom: prev.zoom < 0.5 ? 0.5 : prev.zoom,
+      }));
+    }
+  }
+
+  // Theo dõi kích thước khung chứa (hỗ trợ cả chế độ thường và toàn màn hình)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return undefined;
 
+    const updateSize = (rectWidth) => {
+      const w = Math.max(360, Math.floor(rectWidth));
+      const h = isFullscreen
+        ? Math.max(520, window.innerHeight - 135)
+        : Math.max(620, Math.min(840, Math.floor(window.innerHeight * 0.72)));
+      setCanvasSize({ width: w, height: h });
+    };
+
+    updateSize(el.getBoundingClientRect().width);
+
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const w = Math.max(320, Math.floor(entry.contentRect.width));
-        const h = Math.max(420, Math.min(580, Math.floor(w * 0.58)));
-        setCanvasSize({ width: w, height: h });
+        updateSize(entry.contentRect.width);
       }
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [isFullscreen]);
 
-  // Tự động di chuyển tâm bản đồ tới đối tượng được bấm [XEM BẢN ĐỒ] từ bảng dữ liệu
+  // Lăn chuột trong bản đồ -> thu phóng mượt ngay tại vị trí con trỏ, chặn scroll trang
   useEffect(() => {
-    if (!focusTarget || typeof focusTarget.x !== 'number' || typeof focusTarget.z !== 'number') {
-      return;
-    }
-    setCamera((prev) => ({
-      ...prev,
-      x: focusTarget.x,
-      z: focusTarget.z,
-      zoom: prev.zoom < 0.5 ? 0.5 : prev.zoom,
-    }));
-  }, [focusTarget]);
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+
+    const handleWheel = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      const { camera: cam, canvasSize: size } = viewStateRef.current;
+      const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+      const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number((cam.zoom * factor).toFixed(4))));
+      if (nextZoom === cam.zoom) return;
+
+      // Giữ nguyên tọa độ block (wx, wz) dưới con trỏ chuột khi zoom
+      const wx = cam.x + (sx - size.width / 2) / cam.zoom;
+      const wz = cam.z + (sy - size.height / 2) / cam.zoom;
+
+      setCamera({
+        x: Math.round(wx - (sx - size.width / 2) / nextZoom),
+        z: Math.round(wz - (sy - size.height / 2) / nextZoom),
+        zoom: nextZoom,
+      });
+    };
+
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', handleWheel);
+  }, []);
 
   const worldToScreen = (wx, wz, cam = camera, size = canvasSize) => ({
     sx: size.width / 2 + (wx - cam.x) * cam.zoom,
@@ -70,7 +149,8 @@ export default function WorldRadarCanvas({
     wz: Math.round(cam.z + (sy - size.height / 2) / cam.zoom),
   });
 
-  // Render bản đồ lên Canvas
+  // Render bản đồ + hiệu ứng ghi đè lãnh thổ theo thứ bậc:
+  // Rank 1: Safezone -> Rank 2: Waystone -> Rank 3: Den/Rift (150m) -> Rank 4: Zone
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -78,11 +158,22 @@ export default function WorldRadarCanvas({
     if (!ctx) return;
 
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = canvasSize.width * dpr;
-    canvas.height = canvasSize.height * dpr;
+    const { width, height } = canvasSize;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const { width, height } = canvasSize;
+    if (!offscreenRef.current) {
+      offscreenRef.current = document.createElement('canvas');
+    }
+    const offCanvas = offscreenRef.current;
+    offCanvas.width = width * dpr;
+    offCanvas.height = height * dpr;
+    const offCtx = offCanvas.getContext('2d');
+    offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const hatchPattern = createDiagonalHatchPattern(offCtx, 'rgba(20, 20, 22, 0.36)');
+
     const { x: camX, z: camZ, zoom } = camera;
 
     // 1. Nền giấy chiến thuật phẳng
@@ -130,130 +221,277 @@ export default function WorldRadarCanvas({
       }
     }
 
-    // 3. Vẽ vùng Safezone (Thành chính & Tiền đồn)
-    for (const sz of safezones) {
+    // Chuẩn bị danh sách vòng tròn theo 4 cấp ưu tiên lãnh thổ
+    const rank1Safezones = safezones.map((sz) => {
       const { sx, sy } = worldToScreen(sz.coordinates.x, sz.coordinates.z);
-      const rPx = Math.max(6, (sz.radius || 50) * zoom);
-      const isSelected = selectedEntity?.kind === 'SAFEZONE' && selectedEntity?.id === sz.id;
+      return {
+        raw: sz,
+        sx,
+        sy,
+        rPx: Math.max(8, (sz.radius || 50) * zoom),
+      };
+    });
 
-      ctx.fillStyle = sz.isOutpost
-        ? 'rgba(15, 118, 110, 0.10)'
-        : 'rgba(15, 118, 110, 0.18)';
-      ctx.beginPath();
-      ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
-      ctx.fill();
+    const rank2Waystones = waystones
+      .filter((ws) => Boolean(ws.coordinates))
+      .map((ws) => {
+        const { sx, sy } = worldToScreen(ws.coordinates.x, ws.coordinates.z);
+        return {
+          raw: ws,
+          sx,
+          sy,
+          rPx: Math.max(8, (ws.radius || DEFAULT_WAYSTONE_RADIUS) * zoom),
+        };
+      });
 
+    const rank3Dens = dens.map((den) => {
+      const { sx, sy } = worldToScreen(den.coordinates.x, den.coordinates.z);
+      return {
+        raw: den,
+        sx,
+        sy,
+        rPx: Math.max(10, DEN_SUPPRESSION_RADIUS * zoom),
+      };
+    });
+
+    const rank4Zones = zones.map((z) => {
+      const { sx, sy } = worldToScreen(z.coordinates.x, z.coordinates.z);
+      return {
+        raw: z,
+        sx,
+        sy,
+        rPx: Math.max(10, (z.radius || 100) * zoom),
+      };
+    });
+
+    // Helper vẽ vùng ảnh hưởng có cắt bỏ (destination-out) & gạch chéo vùng bị ghi đè (source-in)
+    const drawTerritoryWithOverrides = (
+      circle,
+      higherCircles,
+      { fillStyle, strokeStyle, lineDash = [], isSelected = false, secondaryRingColor = null }
+    ) => {
+      // A. Vẽ phần lãnh thổ CÒN HIỆU LỰC (đã trừ phần bị cấp cao hơn ghi đè)
+      offCtx.save();
+      offCtx.globalCompositeOperation = 'source-over';
+      offCtx.clearRect(0, 0, width, height);
+      offCtx.fillStyle = fillStyle;
+      offCtx.beginPath();
+      offCtx.arc(circle.sx, circle.sy, circle.rPx, 0, Math.PI * 2);
+      offCtx.fill();
+
+      if (higherCircles.length > 0) {
+        offCtx.globalCompositeOperation = 'destination-out';
+        offCtx.fillStyle = '#000000';
+        for (const h of higherCircles) {
+          offCtx.beginPath();
+          offCtx.arc(h.sx, h.sy, h.rPx, 0, Math.PI * 2);
+          offCtx.fill();
+        }
+      }
+      offCtx.restore();
+      ctx.drawImage(offCanvas, 0, 0, width, height);
+
+      // B. Vẽ họa tiết gạch chéo (///) tại phần giao nhau BỊ GHI ĐÈ / CHẶN SPAWN
+      if (higherCircles.length > 0 && hatchPattern) {
+        offCtx.save();
+        offCtx.globalCompositeOperation = 'source-over';
+        offCtx.clearRect(0, 0, width, height);
+        offCtx.fillStyle = '#000000';
+        for (const h of higherCircles) {
+          offCtx.beginPath();
+          offCtx.arc(h.sx, h.sy, h.rPx, 0, Math.PI * 2);
+          offCtx.fill();
+        }
+
+        offCtx.globalCompositeOperation = 'source-in';
+        offCtx.fillStyle = hatchPattern;
+        offCtx.beginPath();
+        offCtx.arc(circle.sx, circle.sy, circle.rPx, 0, Math.PI * 2);
+        offCtx.fill();
+        offCtx.restore();
+        ctx.drawImage(offCanvas, 0, 0, width, height);
+      }
+
+      // C. Vẽ đường biên lãnh thổ
+      ctx.save();
+      ctx.setLineDash(lineDash);
       ctx.lineWidth = isSelected ? 2.5 : 1.5;
-      ctx.strokeStyle = isSelected ? '#141416' : '#0F766E';
+      ctx.strokeStyle = isSelected ? '#141416' : strokeStyle;
+      ctx.beginPath();
+      ctx.arc(circle.sx, circle.sy, circle.rPx, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Tâm Safezone (ô vuông đặc)
-      ctx.fillStyle = '#0F766E';
-      ctx.fillRect(sx - 4, sy - 4, 8, 8);
-
-      if (zoom >= 0.2 || !sz.isOutpost || isSelected) {
-        ctx.fillStyle = '#0F766E';
-        ctx.font = 'bold 11px "JetBrains Mono", monospace';
-        ctx.fillText(`[SAFE] ${sz.displayName}`, sx + 7, sy - 6);
+      if (secondaryRingColor) {
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = secondaryRingColor;
+        ctx.beginPath();
+        ctx.arc(circle.sx, circle.sy, circle.rPx + 3, 0, Math.PI * 2);
+        ctx.stroke();
       }
-    }
+      ctx.restore();
+    };
 
-    // 4. Vẽ vùng Zone (Lãnh thổ quái sinh trưởng)
-    for (const z of zones) {
-      const { sx, sy } = worldToScreen(z.coordinates.x, z.coordinates.z);
-      const rPx = Math.max(8, (z.radius || 100) * zoom);
+    // --- LỚP 4 (THẤP NHẤT): ZONES (Bị ghi đè bởi Safezone + Waystone + Den/Rift 150m) ---
+    const higherThanZones = [...rank1Safezones, ...rank2Waystones, ...rank3Dens];
+    for (const item of rank4Zones) {
+      const z = item.raw;
       const isDead = z.state === 'DEAD_ZONE';
+      const isCave = z.layer === 'UNDERGROUND';
       const isVipIntel = Boolean(z.vipExclusive);
       const isSelected = selectedEntity?.kind === 'ZONE' && selectedEntity?.id === z.id;
 
-      ctx.fillStyle = isDead
-        ? 'rgba(82, 82, 91, 0.10)'
-        : isVipIntel
-        ? 'rgba(180, 83, 9, 0.12)'
-        : 'rgba(185, 28, 28, 0.11)';
-      ctx.beginPath();
-      ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
-      ctx.fill();
+      // Mặt đất: Đỏ son viền liền | Hang động (Y < 50): Xanh chàm viền nét đứt dài
+      const fillStyle = isDead
+        ? 'rgba(82, 82, 91, 0.12)'
+        : isCave
+        ? 'rgba(29, 78, 216, 0.14)'
+        : 'rgba(220, 38, 38, 0.13)';
 
-      ctx.save();
-      if (isDead) ctx.setLineDash([4, 4]);
-      ctx.lineWidth = isSelected ? 2.5 : 1.25;
-      ctx.strokeStyle = isSelected ? '#141416' : isDead ? '#52525B' : isVipIntel ? '#B45309' : '#B91C1C';
-      ctx.stroke();
-      ctx.restore();
+      const strokeStyle = isDead ? '#52525B' : isCave ? '#1D4ED8' : '#DC2626';
+      const lineDash = isDead ? [2, 4] : isCave ? [8, 4] : [];
 
-      // Tâm Zone
-      ctx.fillStyle = isDead ? '#52525B' : isVipIntel ? '#B45309' : '#B91C1C';
-      ctx.fillRect(sx - 3.5, sy - 3.5, 7, 7);
+      drawTerritoryWithOverrides(item, higherThanZones, {
+        fillStyle,
+        strokeStyle,
+        lineDash,
+        isSelected,
+        secondaryRingColor: isVipIntel ? '#F59E0B' : null,
+      });
 
-      if (zoom >= 0.2 || isSelected) {
-        ctx.fillStyle = '#141416';
+      // Điểm tâm Zone
+      ctx.fillStyle = strokeStyle;
+      ctx.fillRect(item.sx - 3.5, item.sy - 3.5, 7, 7);
+
+      if (zoom >= 0.16 || isSelected) {
+        ctx.fillStyle = isCave ? '#1E3A8A' : '#141416';
         ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        const prefix = isVipIntel ? '[VIP] ' : '';
+        const layerBadge = isCave ? '[CAVE] ' : '';
         ctx.fillText(
-          `[Z-STG${z.growthStage} Lv.${z.level}] ${z.displayName}`,
-          sx + 7,
-          sy + 4
+          `${prefix}${layerBadge}[STG${z.growthStage} Lv.${z.level}] ${z.displayName}`,
+          item.sx + 7,
+          item.sy + 4
         );
       }
     }
 
-    // 5. Vẽ Waystone đã mở khóa tọa độ (OWNER / FRIEND)
-    for (const ws of waystones) {
-      if (!ws.coordinates) continue;
-      const { sx, sy } = worldToScreen(ws.coordinates.x, ws.coordinates.z);
-      const isSelected = selectedEntity?.kind === 'WAYSTONE' && selectedEntity?.id === ws.id;
+    // --- LỚP 3: DEN & RIFT 150-BLOCK AURA (Bị ghi đè bởi Safezone + Waystone) ---
+    const higherThanDens = [...rank1Safezones, ...rank2Waystones];
+    for (const item of rank3Dens) {
+      const den = item.raw;
+      const isRift = Boolean(den.isRift) || (den.coordinates?.y ?? 64) < 50;
+      const isSelected = selectedEntity?.kind === 'DEN' && selectedEntity?.id === den.id;
 
-      // Hình thoi màu xanh ngọc viền đen
+      // Den (Mặt đất): Cam hổ phách | Rift (Hang động): Tím ma lực
+      const fillStyle = isRift ? 'rgba(124, 58, 237, 0.15)' : 'rgba(217, 119, 6, 0.14)';
+      const strokeStyle = isRift ? '#7C3AED' : '#D97706';
+
+      drawTerritoryWithOverrides(item, higherThanDens, {
+        fillStyle,
+        strokeStyle,
+        lineDash: isRift ? [4, 4] : [7, 4],
+        isSelected,
+      });
+
+      // Biểu tượng tâm: Rift (tam giác ngược ▼), Den (tam giác hướng lên ▲)
+      ctx.beginPath();
+      if (isRift) {
+        ctx.moveTo(item.sx - 6, item.sy - 5);
+        ctx.lineTo(item.sx + 6, item.sy - 5);
+        ctx.lineTo(item.sx, item.sy + 7);
+      } else {
+        ctx.moveTo(item.sx, item.sy - 7);
+        ctx.lineTo(item.sx + 6, item.sy + 5);
+        ctx.lineTo(item.sx - 6, item.sy + 5);
+      }
+      ctx.closePath();
+      ctx.fillStyle = strokeStyle;
+      ctx.fill();
+      ctx.lineWidth = isSelected ? 2 : 1;
+      ctx.strokeStyle = '#141416';
+      ctx.stroke();
+
+      ctx.fillStyle = strokeStyle;
+      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      ctx.fillText(
+        `[${isRift ? 'RIFT' : 'DEN'} Lv.${den.level}] ${den.mobType || ''}`,
+        item.sx + 8,
+        item.sy + 3
+      );
+    }
+
+    // --- LỚP 2: WAYSTONE TERRITORY (Bị ghi đè bởi Safezone) ---
+    for (const item of rank2Waystones) {
+      const ws = item.raw;
+      const isSelected = selectedEntity?.kind === 'WAYSTONE' && selectedEntity?.id === ws.id;
+      const hasBlockProt = Boolean(ws.blockProtection?.current);
+
+      drawTerritoryWithOverrides(item, rank1Safezones, {
+        fillStyle: 'rgba(2, 132, 199, 0.15)',
+        strokeStyle: '#0284C7',
+        lineDash: hasBlockProt ? [] : [5, 3],
+        isSelected,
+        secondaryRingColor: hasBlockProt ? '#0369A1' : null,
+      });
+
+      // Hình thoi màu xanh dương
       ctx.save();
-      ctx.translate(sx, sy);
+      ctx.translate(item.sx, item.sy);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = ws.accessLevel === 'OWNER' ? '#0F766E' : '#0284C7';
+      ctx.fillStyle = ws.accessLevel === 'OWNER' ? '#0284C7' : '#0EA5E9';
       ctx.fillRect(-5, -5, 10, 10);
       ctx.lineWidth = isSelected ? 2 : 1;
       ctx.strokeStyle = '#141416';
       ctx.strokeRect(-5, -5, 10, 10);
       ctx.restore();
 
-      if (zoom >= 0.25 || isSelected) {
-        ctx.fillStyle = '#0F766E';
+      if (zoom >= 0.2 || isSelected) {
+        ctx.fillStyle = '#0369A1';
         ctx.font = 'bold 10px "JetBrains Mono", monospace';
-        ctx.fillText(`[WS] ${ws.customName || ws.waystoneId}`, sx + 8, sy - 4);
+        ctx.fillText(`[WS] ${ws.customName || ws.waystoneId}`, item.sx + 8, item.sy - 4);
       }
     }
 
-    // 6. Vẽ Den & Rift (Ổ quái & Rãnh nứt)
-    for (const den of dens) {
-      const { sx, sy } = worldToScreen(den.coordinates.x, den.coordinates.z);
-      const isSelected = selectedEntity?.kind === 'DEN' && selectedEntity?.id === den.id;
-      const isActive = den.state === 'ACTIVE';
+    // --- LỚP 1 (CAO NHẤT): SAFEZONE (Bất khả xâm phạm) ---
+    for (const item of rank1Safezones) {
+      const sz = item.raw;
+      const isSelected = selectedEntity?.kind === 'SAFEZONE' && selectedEntity?.id === sz.id;
 
-      // Tam giác ngược sắc cạnh
+      ctx.save();
+      ctx.fillStyle = sz.isOutpost ? 'rgba(13, 148, 136, 0.16)' : 'rgba(15, 118, 110, 0.22)';
       ctx.beginPath();
-      ctx.moveTo(sx, sy - 7);
-      ctx.lineTo(sx + 6, sy + 5);
-      ctx.lineTo(sx - 6, sy + 5);
-      ctx.closePath();
-      ctx.fillStyle = den.isRift ? '#6D28D9' : isActive ? '#B91C1C' : '#B45309';
+      ctx.arc(item.sx, item.sy, item.rPx, 0, Math.PI * 2);
       ctx.fill();
-      ctx.lineWidth = isSelected ? 2 : 1;
-      ctx.strokeStyle = '#141416';
+
+      ctx.lineWidth = isSelected ? 3 : 2;
+      ctx.strokeStyle = isSelected ? '#141416' : '#0F766E';
       ctx.stroke();
 
-      ctx.fillStyle = den.isRift ? '#6D28D9' : '#B45309';
-      ctx.font = 'bold 10px "JetBrains Mono", monospace';
-      ctx.fillText(
-        `[${den.isRift ? 'RIFT' : 'DEN'} Lv.${den.level}] ${den.mobType || ''}`,
-        sx + 8,
-        sy + 3
-      );
+      // Viền đôi trong cho Thành chính
+      if (!sz.isOutpost && item.rPx > 14) {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(15, 118, 110, 0.55)';
+        ctx.beginPath();
+        ctx.arc(item.sx, item.sy, item.rPx - 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.fillStyle = '#0F766E';
+      ctx.fillRect(item.sx - 4.5, item.sy - 4.5, 9, 9);
+
+      ctx.fillStyle = '#0F766E';
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      ctx.fillText(`[SAFE] ${sz.displayName}`, item.sx + 8, item.sy - 6);
     }
 
-    // 7. Vòng khóa mục tiêu đang chọn
+    // Khung khóa mục tiêu đang được chọn
     if (selectedEntity?.coordinates) {
       const { sx, sy } = worldToScreen(selectedEntity.coordinates.x, selectedEntity.coordinates.z);
       ctx.strokeStyle = '#141416';
       ctx.lineWidth = 2;
-      ctx.strokeRect(sx - 12, sy - 12, 24, 24);
+      ctx.strokeRect(sx - 13, sy - 13, 26, 26);
     }
   }, [camera, canvasSize, safezones, zones, dens, waystones, selectedEntity]);
 
@@ -300,46 +538,50 @@ export default function WorldRadarCanvas({
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
 
-    // Ưu tiên chọn điểm ghim gần con trỏ chuột (bán kính 14px)
+    // Ưu tiên bắt điểm tâm (pin) trước, sau đó mới xét tới vùng bán kính
     const candidates = [];
 
-    for (const den of dens) {
-      const { sx, sy } = worldToScreen(den.coordinates.x, den.coordinates.z);
+    for (const sz of safezones) {
+      const { sx, sy } = worldToScreen(sz.coordinates.x, sz.coordinates.z);
       const dist = Math.hypot(clickX - sx, clickY - sy);
-      if (dist <= 15) candidates.push({ dist, entity: { ...den, kind: 'DEN' } });
+      const rPx = Math.max(12, (sz.radius || 50) * camera.zoom);
+      if (dist <= 14) candidates.push({ priority: 1, dist, entity: { ...sz, kind: 'SAFEZONE' } });
+      else if (dist <= rPx) candidates.push({ priority: 11, dist, entity: { ...sz, kind: 'SAFEZONE' } });
     }
     for (const ws of waystones) {
       if (!ws.coordinates) continue;
       const { sx, sy } = worldToScreen(ws.coordinates.x, ws.coordinates.z);
       const dist = Math.hypot(clickX - sx, clickY - sy);
-      if (dist <= 15) candidates.push({ dist, entity: { ...ws, kind: 'WAYSTONE' } });
+      const rPx = Math.max(12, (ws.radius || DEFAULT_WAYSTONE_RADIUS) * camera.zoom);
+      if (dist <= 14) candidates.push({ priority: 2, dist, entity: { ...ws, kind: 'WAYSTONE' } });
+      else if (dist <= rPx) candidates.push({ priority: 12, dist, entity: { ...ws, kind: 'WAYSTONE' } });
     }
-    for (const sz of safezones) {
-      const { sx, sy } = worldToScreen(sz.coordinates.x, sz.coordinates.z);
+    for (const den of dens) {
+      const { sx, sy } = worldToScreen(den.coordinates.x, den.coordinates.z);
       const dist = Math.hypot(clickX - sx, clickY - sy);
-      const rPx = Math.max(12, (sz.radius || 50) * camera.zoom);
-      if (dist <= rPx) candidates.push({ dist: dist + 20, entity: { ...sz, kind: 'SAFEZONE' } });
+      const rPx = Math.max(14, DEN_SUPPRESSION_RADIUS * camera.zoom);
+      if (dist <= 15) candidates.push({ priority: 3, dist, entity: { ...den, kind: 'DEN' } });
+      else if (dist <= rPx) candidates.push({ priority: 13, dist, entity: { ...den, kind: 'DEN' } });
     }
     for (const z of zones) {
       const { sx, sy } = worldToScreen(z.coordinates.x, z.coordinates.z);
       const dist = Math.hypot(clickX - sx, clickY - sy);
       const rPx = Math.max(12, (z.radius || 100) * camera.zoom);
-      if (dist <= rPx) candidates.push({ dist: dist + 30, entity: { ...z, kind: 'ZONE' } });
+      if (dist <= 14) candidates.push({ priority: 4, dist, entity: { ...z, kind: 'ZONE' } });
+      else if (dist <= rPx) candidates.push({ priority: 14, dist, entity: { ...z, kind: 'ZONE' } });
     }
 
     if (candidates.length > 0) {
-      candidates.sort((a, b) => a.dist - b.dist);
+      candidates.sort((a, b) => a.priority - b.priority || a.dist - b.dist);
       onSelectEntity?.(candidates[0].entity);
     }
   };
 
-  const stepZoom = (delta) => {
-    setCamera((prev) => {
-      const idx = ZOOM_LEVELS.findIndex((z) => z >= prev.zoom);
-      const currentIdx = idx === -1 ? 1 : idx;
-      const nextIdx = Math.min(ZOOM_LEVELS.length - 1, Math.max(0, currentIdx + delta));
-      return { ...prev, zoom: ZOOM_LEVELS[nextIdx] };
-    });
+  const applyButtonZoom = (multiplier) => {
+    setCamera((prev) => ({
+      ...prev,
+      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number((prev.zoom * multiplier).toFixed(3)))),
+    }));
   };
 
   const scaleBlocks = Math.round(100 / camera.zoom);
@@ -355,24 +597,36 @@ export default function WorldRadarCanvas({
           <span className="text-[11px] text-ink-secondary">
             | {lang === 'vi' ? 'TỶ LỆ' : 'SCALE'}:{' '}
             <strong className="text-accent-emerald">
-              {camera.zoom === 1 ? '1:1 (1 BLK = 1 PX)' : `${camera.zoom}x`}
+              {Math.abs(camera.zoom - 1) < 0.01
+                ? '1:1 (1 BLK = 1 PX)'
+                : `${camera.zoom.toFixed(2)}x`}
             </strong>
+          </span>
+          <span className="hidden text-[11px] text-ink-secondary xl:inline">
+            | {lang === 'vi' ? '(Lăn chuột để zoom tại con trỏ)' : '(Scroll wheel to zoom at cursor)'}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
-            onClick={() => stepZoom(-1)}
+            onClick={() => applyButtonZoom(0.75)}
             className="border border-border-strong bg-surface px-2 py-0.5 font-bold hover:bg-canvas"
           >
             [-]
           </button>
           <button
             type="button"
+            onClick={() => setCamera((prev) => ({ ...prev, zoom: 0.25 }))}
+            className="border border-border-strong bg-surface px-2 py-0.5 font-bold hover:bg-canvas"
+          >
+            [0.25x]
+          </button>
+          <button
+            type="button"
             onClick={() => setCamera((prev) => ({ ...prev, zoom: 1 }))}
             className={`border border-border-strong px-2 py-0.5 font-bold ${
-              camera.zoom === 1
+              Math.abs(camera.zoom - 1) < 0.01
                 ? 'bg-accent-emerald text-white'
                 : 'bg-surface text-ink-primary hover:bg-canvas'
             }`}
@@ -381,7 +635,7 @@ export default function WorldRadarCanvas({
           </button>
           <button
             type="button"
-            onClick={() => stepZoom(1)}
+            onClick={() => applyButtonZoom(1.35)}
             className="border border-border-strong bg-surface px-2 py-0.5 font-bold hover:bg-canvas"
           >
             [+]
@@ -393,6 +647,40 @@ export default function WorldRadarCanvas({
           >
             [0, 0]
           </button>
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              className="ml-1 border border-border-strong bg-accent-amber px-2.5 py-0.5 font-bold text-white hover:bg-ink-primary"
+            >
+              {isFullscreen
+                ? lang === 'vi'
+                  ? '[THU NHỎ (ESC)]'
+                  : '[EXIT FULL (ESC)]'
+                : lang === 'vi'
+                ? '[TOÀN MÀN HÌNH]'
+                : '[FULLSCREEN]'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Thanh chú giải ký hiệu & thứ bậc ghi đè */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-canvas px-3 py-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-bold text-[#0F766E]">[■ SAFEZONE]</span>
+          <span className="font-bold text-[#0284C7]">[◆ WAYSTONE (50m)]</span>
+          <span className="font-bold text-[#D97706]">[▲ DEN MẶT ĐẤT (150m)]</span>
+          <span className="font-bold text-[#7C3AED]">[▼ RIFT HANG ĐỘNG (150m)]</span>
+          <span className="font-bold text-[#DC2626]">[■ ZONE MẶT ĐẤT]</span>
+          <span className="font-bold text-[#1D4ED8]">[⬚ ZONE HANG ĐỘNG]</span>
+          <span className="font-bold text-ink-secondary">[/// VÙNG BỊ GHI ĐÈ]</span>
+        </div>
+
+        <div className="text-[10px] font-bold text-ink-secondary">
+          {lang === 'vi'
+            ? 'ƯU TIÊN: SAFEZONE > WAYSTONE > DEN/RIFT > ZONE'
+            : 'PRIORITY: SAFEZONE > WAYSTONE > DEN/RIFT > ZONE'}
         </div>
       </div>
 
@@ -411,18 +699,9 @@ export default function WorldRadarCanvas({
         />
 
         {/* Thước đo tỷ lệ góc dưới trái */}
-        <div className="pointer-events-none absolute bottom-2.5 left-2.5 border border-border-strong bg-surface/95 px-2.5 py-1 text-[10px] font-bold text-ink-primary tabular-nums">
+        <div className="pointer-events-none absolute bottom-3 left-3 border border-border-strong bg-surface/95 px-2.5 py-1 text-[10px] font-bold text-ink-primary tabular-nums">
           <div className="mb-1 h-1.5 w-[100px] border-x-2 border-b-2 border-ink-primary" />
           <span>100 PX = {scaleBlocks} BLOCKS</span>
-        </div>
-
-        {/* Chú giải ký hiệu góc dưới phải */}
-        <div className="pointer-events-none absolute bottom-2.5 right-2.5 flex flex-wrap items-center gap-3 border border-border-strong bg-surface/95 px-2.5 py-1 text-[10px]">
-          <span className="font-bold text-accent-emerald">[■ SAFEZONE]</span>
-          <span className="font-bold text-accent-crimson">[■ ZONE STG 3-4]</span>
-          <span className="font-bold text-accent-amber">[■ ZONE VIP / ▲ DEN]</span>
-          <span className="font-bold text-[#6D28D9]">[▲ RIFT]</span>
-          <span className="font-bold text-[#0284C7]">[◆ WAYSTONE]</span>
         </div>
       </div>
     </div>

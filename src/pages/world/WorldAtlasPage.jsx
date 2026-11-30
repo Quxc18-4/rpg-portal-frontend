@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { worldApi } from '../../api/services/world.api';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -31,9 +31,20 @@ export default function WorldAtlasPage() {
     dens: true,
     waystones: true,
   });
-  const [activeTab, setActiveTab] = useState('ZONES'); // 'ZONES' | 'DENS' | 'ECOSYSTEMS' | 'WAYSTONES' | 'SAFEZONES'
+  const [activeTab, setActiveTab] = useState('ZONES');
   const [selectedEntity, setSelectedEntity] = useState(null);
   const [focusTarget, setFocusTarget] = useState(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Phím ESC để thoát chế độ bản đồ toàn màn hình
+  useEffect(() => {
+    if (!isFullscreen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreen]);
 
   const {
     data: safezonesData,
@@ -76,7 +87,6 @@ export default function WorldAtlasPage() {
   const isVipIntelUnlocked = Boolean(zonesData?.isVipIntelUnlocked);
   const hiddenLowStageCount = Number(zonesData?.hiddenLowStageCount || 0);
 
-  // Danh sách các world hiện có trong dữ liệu
   const worldOptions = Array.from(
     new Set([
       'world',
@@ -106,6 +116,14 @@ export default function WorldAtlasPage() {
     return matchesLayer(ws.coordinates.layer);
   });
 
+  // Gom toàn bộ thực thể đang hiển thị để tính giao cắt lãnh thổ trong Inspector
+  const allTerritoriesForInspector = [
+    ...filteredSafezones.map((s) => ({ ...s, kind: 'SAFEZONE' })),
+    ...filteredWaystones.map((w) => ({ ...w, kind: 'WAYSTONE' })),
+    ...filteredDens.map((d) => ({ ...d, kind: 'DEN' })),
+    ...filteredZones.map((z) => ({ ...z, kind: 'ZONE' })),
+  ];
+
   const handleLocateOnMap = (entity, kind) => {
     const coords = entity.coordinates;
     const targetWorld = entity.world || coords?.world;
@@ -128,23 +146,31 @@ export default function WorldAtlasPage() {
     reloadWaystones();
   };
 
-  // --- Cột cho từng bảng tra cứu ---
   const zoneColumns = [
     {
       key: 'name',
       header: lang === 'vi' ? 'VÙNG QUÁI // HỌ QUÁI' : 'ZONE // MONSTER FAMILY',
-      render: (row) => (
-        <div className="space-y-0.5 font-mono text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-sans text-sm font-bold text-ink-primary">{row.displayName}</span>
-            {row.vipExclusive && <StatusTag label="VIP INTEL" variant="amber" />}
-            {row.hasActiveBoss && <StatusTag label="BOSS ACTIVE" variant="crimson" />}
+      render: (row) => {
+        const isCave = row.layer === 'UNDERGROUND';
+        return (
+          <div className="space-y-0.5 font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusTag
+                label={isCave ? 'CAVE (Y<50)' : 'SURFACE'}
+                variant={isCave ? 'neutral' : 'crimson'}
+              />
+              <span className="font-sans text-sm font-bold text-ink-primary">
+                {row.displayName}
+              </span>
+              {row.vipExclusive && <StatusTag label="VIP INTEL" variant="amber" />}
+              {row.hasActiveBoss && <StatusTag label="BOSS ACTIVE" variant="crimson" />}
+            </div>
+            <div className="text-[11px] text-ink-secondary">
+              {row.familyName || row.configId}
+            </div>
           </div>
-          <div className="text-[11px] text-ink-secondary">
-            {row.familyName || row.configId} • {row.layer}
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'level',
@@ -193,7 +219,7 @@ export default function WorldAtlasPage() {
     {
       key: 'action',
       align: 'right',
-      header: lang === 'vi' ? 'RADAR' : 'RADAR',
+      header: 'RADAR',
       render: (row) => (
         <button
           type="button"
@@ -214,7 +240,7 @@ export default function WorldAtlasPage() {
         <div className="space-y-0.5 font-mono text-xs">
           <div className="flex items-center gap-1.5">
             <StatusTag
-              label={row.isRift ? 'RIFT' : 'DEN'}
+              label={row.isRift ? 'RIFT (CAVE)' : 'DEN (SURFACE)'}
               variant={row.isRift ? 'crimson' : 'amber'}
             />
             <span className="font-sans text-sm font-bold text-ink-primary">
@@ -222,7 +248,7 @@ export default function WorldAtlasPage() {
             </span>
           </div>
           <div className="text-[11px] text-ink-secondary">
-            Tier: {row.tier} • Lv.{row.level}
+            Tier: {row.tier} • Lv.{row.level} • Aura 150m
           </div>
         </div>
       ),
@@ -451,7 +477,7 @@ export default function WorldAtlasPage() {
         </div>
       </div>
 
-      {/* Thông báo nếu người chơi thường có Zone Stage 1-2 đang bị ẩn */}
+      {/* Thông báo VIP Intel nếu tài khoản thường có Zone Stage 1-2 đang ẩn */}
       {!isVipIntelUnlocked && hiddenLowStageCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border border-accent-amber bg-surface px-4 py-2.5 font-mono text-xs">
           <span className="text-ink-primary">
@@ -469,39 +495,54 @@ export default function WorldAtlasPage() {
         </div>
       )}
 
-      {/* Bộ công tắc lớp hiển thị trên Radar */}
-      <div className="flex flex-wrap items-center gap-3 border border-border-strong bg-subheader px-4 py-2 font-mono text-xs">
-        <span className="font-bold text-ink-primary">
-          [{lang === 'vi' ? 'LỚP HIỂN THỊ RADAR' : 'RADAR LAYERS'}]:
-        </span>
-        {[
-          { key: 'safezones', label: `SAFEZONES (${filteredSafezones.length})` },
-          { key: 'zones', label: `ZONES (${filteredZones.length})` },
-          { key: 'dens', label: `DENS & RIFTS (${filteredDens.length})` },
-          {
-            key: 'waystones',
-            label: `WAYSTONES (${filteredWaystones.filter((w) => w.coordinates).length})`,
-          },
-        ].map((toggle) => (
-          <label
-            key={toggle.key}
-            className="flex cursor-pointer items-center gap-1.5 border border-border-strong bg-surface px-2.5 py-1 font-bold"
-          >
-            <input
-              type="checkbox"
-              checked={showLayers[toggle.key]}
-              onChange={(e) =>
-                setShowLayers((prev) => ({ ...prev, [toggle.key]: e.target.checked }))
-              }
-            />
-            <span>{toggle.label}</span>
-          </label>
-        ))}
-      </div>
+      {/* Khối Bản đồ Radar Full-Width (hỗ trợ mở rộng toàn màn hình) */}
+      <div
+        className={
+          isFullscreen
+            ? 'fixed inset-0 z-50 flex flex-col bg-canvas p-3'
+            : 'space-y-2'
+        }
+      >
+        {/* Bộ công tắc lớp hiển thị trên Radar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-subheader px-4 py-2 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-bold text-ink-primary">
+              [{lang === 'vi' ? 'LỚP HIỂN THỊ RADAR' : 'RADAR LAYERS'}]:
+            </span>
+            {[
+              { key: 'safezones', label: `SAFEZONES (${filteredSafezones.length})` },
+              { key: 'zones', label: `ZONES (${filteredZones.length})` },
+              { key: 'dens', label: `DENS & RIFTS (${filteredDens.length})` },
+              {
+                key: 'waystones',
+                label: `WAYSTONES (${filteredWaystones.filter((w) => w.coordinates).length})`,
+              },
+            ].map((toggle) => (
+              <label
+                key={toggle.key}
+                className="flex cursor-pointer items-center gap-1.5 border border-border-strong bg-surface px-2.5 py-1 font-bold"
+              >
+                <input
+                  type="checkbox"
+                  checked={showLayers[toggle.key]}
+                  onChange={(e) =>
+                    setShowLayers((prev) => ({ ...prev, [toggle.key]: e.target.checked }))
+                  }
+                />
+                <span>{toggle.label}</span>
+              </label>
+            ))}
+          </div>
 
-      {/* Khối chính: Radar Canvas (8 cột) + Inspector Panel (4 cột) */}
-      <div className="grid items-stretch gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-8">
+          <span className="text-[11px] text-ink-secondary">
+            {lang === 'vi'
+              ? 'Bấm vào điểm/vòng tròn bất kỳ trên bản đồ để soi chi tiết'
+              : 'Click any marker or territory circle to inspect'}
+          </span>
+        </div>
+
+        {/* Bản đồ Radar + Thẻ Inspector nổi bên phải */}
+        <div className="relative">
           <WorldRadarCanvas
             safezones={showLayers.safezones ? filteredSafezones : []}
             zones={showLayers.zones ? filteredZones : []}
@@ -510,16 +551,21 @@ export default function WorldAtlasPage() {
             selectedEntity={selectedEntity}
             onSelectEntity={setSelectedEntity}
             focusTarget={focusTarget}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => setIsFullscreen((v) => !v)}
             lang={lang}
           />
-        </div>
 
-        <div className="lg:col-span-4">
-          <WorldInspectorPanel
-            entity={selectedEntity}
-            onClear={() => setSelectedEntity(null)}
-            lang={lang}
-          />
+          {selectedEntity && (
+            <div className="mt-3 lg:absolute lg:top-24 lg:right-3 lg:mt-0 lg:w-88 lg:max-h-[calc(100%-115px)] lg:overflow-y-auto">
+              <WorldInspectorPanel
+                entity={selectedEntity}
+                allTerritories={allTerritoriesForInspector}
+                onClose={() => setSelectedEntity(null)}
+                lang={lang}
+              />
+            </div>
+          )}
         </div>
       </div>
 

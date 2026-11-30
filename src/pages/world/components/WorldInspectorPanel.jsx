@@ -2,6 +2,20 @@ import { useState } from 'react';
 import StatusTag from '../../../components/ui/StatusTag';
 import { formatDateTime } from '../../../utils/date.util';
 
+const PRIORITY_RANK = {
+  SAFEZONE: 1,
+  WAYSTONE: 2,
+  DEN: 3,
+  ZONE: 4,
+};
+
+function getEffectiveRadius(item, kind) {
+  if (kind === 'SAFEZONE') return Number(item.radius || 50);
+  if (kind === 'WAYSTONE') return Number(item.radius || 50);
+  if (kind === 'DEN') return 150;
+  return Number(item.radius || 100);
+}
+
 function formatCountdown(ms) {
   const totalSec = Math.max(0, Math.floor(Number(ms || 0) / 1000));
   const mins = Math.floor(totalSec / 60);
@@ -13,7 +27,12 @@ function formatCountdown(ms) {
   return `${mins}m ${String(secs).padStart(2, '0')}s`;
 }
 
-export default function WorldInspectorPanel({ entity, onClear, lang = 'vi' }) {
+export default function WorldInspectorPanel({
+  entity,
+  allTerritories = [],
+  onClose,
+  lang = 'vi',
+}) {
   const [copied, setCopied] = useState(false);
 
   const handleCopyCoords = async (coords) => {
@@ -29,62 +48,80 @@ export default function WorldInspectorPanel({ entity, onClear, lang = 'vi' }) {
     }
   };
 
-  if (!entity) {
-    return (
-      <div className="flex h-full flex-col justify-between border-2 border-border-strong bg-surface p-4 font-mono text-xs">
-        <div className="space-y-3">
-          <div className="border-b border-border-strong pb-2 font-bold uppercase text-ink-primary">
-            [TARGET INSPECTOR // {lang === 'vi' ? 'THÔNG TIN ĐIỂM' : 'ENTITY INTEL'}]
-          </div>
-          <p className="font-sans text-xs leading-relaxed text-ink-secondary">
-            {lang === 'vi'
-              ? 'Bấm trực tiếp vào một vùng tròn hoặc điểm đánh dấu trên bản đồ radar bên trái (hoặc bấm nút [BẢN ĐỒ] trong bảng danh sách) để xem tọa độ và trạng thái hoạt động.'
-              : 'Click any circle or pin on the radar map (or [MAP] in the tables below) to inspect coordinates and live state.'}
-          </p>
-        </div>
-
-        <div className="mt-4 space-y-2 border-t border-border-subtle pt-3 text-[11px] text-ink-secondary">
-          <div className="font-bold text-ink-primary">
-            [{lang === 'vi' ? 'QUY TẮC THẾ GIỚI' : 'WORLD MECHANICS'}]
-          </div>
-          <div>
-            • <strong>Zone Stage 1 → 4:</strong>{' '}
-            {lang === 'vi'
-              ? 'Tự hồi phục quân số tới 100. Stage 4 mỗi 2 giờ hồi 1 chi nhỏ = sl tồn / 2. Bị tiêu diệt sẽ thành DEAD_ZONE trong 15 phút.'
-              : 'Regenerates up to 100 mobs. Stage 4 restores sub-species every 2h. Becomes DEAD_ZONE for 15m when cleared.'}
-          </div>
-          <div>
-            • <strong>Den / Rift:</strong>{' '}
-            {lang === 'vi'
-              ? 'IDLE khi chưa có người tiếp cận, ACTIVE khi kích hoạt wave và tự biến mất sau khi hoàn tất hoặc hết hạn.'
-              : 'IDLE until approached, ACTIVE during wave event, and despawns upon completion or timeout.'}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!entity) return null;
 
   const coords = entity.coordinates;
+  const selfRank = PRIORITY_RANK[entity.kind] || 4;
+  const selfRadius = getEffectiveRadius(entity, entity.kind);
+  const selfWorld = entity.world || coords?.world || 'world';
+
+  // Tính toán giao cắt lãnh thổ theo thứ bậc Safezone -> Waystone -> Den/Rift -> Zone
+  const overriddenBy = [];
+  const suppressing = [];
+
+  if (coords) {
+    for (const other of allTerritories) {
+      if (other.id === entity.id && other.kind === entity.kind) continue;
+      if (!other.coordinates) continue;
+      const otherWorld = other.world || other.coordinates.world || 'world';
+      if (otherWorld !== selfWorld) continue;
+
+      const otherRadius = getEffectiveRadius(other, other.kind);
+      const dist = Math.hypot(
+        coords.x - other.coordinates.x,
+        coords.z - other.coordinates.z
+      );
+      const overlapBlocks = Math.round(selfRadius + otherRadius - dist);
+      if (overlapBlocks <= 0) continue;
+
+      const otherRank = PRIORITY_RANK[other.kind] || 4;
+      const label =
+        other.displayName || other.customName || other.mobType || other.waystoneId || other.id;
+
+      if (otherRank < selfRank) {
+        overriddenBy.push({ kind: other.kind, label, overlapBlocks });
+      } else if (otherRank > selfRank) {
+        suppressing.push({ kind: other.kind, label, overlapBlocks });
+      }
+    }
+  }
+
+  const isUnderground =
+    entity.layer === 'UNDERGROUND' || Boolean(entity.isRift) || (coords?.y ?? 64) < 50;
 
   return (
-    <div className="flex h-full flex-col justify-between border-2 border-border-strong bg-surface p-4 font-mono text-xs tabular-nums">
+    <div className="border-2 border-border-strong bg-surface/95 p-4 font-mono text-xs shadow-lg backdrop-blur-xs tabular-nums">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 border-b border-border-strong pb-2">
-          <StatusTag
-            label={entity.kind}
-            variant={
-              entity.kind === 'SAFEZONE'
-                ? 'emerald'
-                : entity.kind === 'DEN'
-                ? 'amber'
-                : entity.kind === 'ZONE'
-                ? 'crimson'
-                : 'neutral'
-            }
-          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusTag
+              label={
+                entity.kind === 'DEN'
+                  ? entity.isRift
+                    ? 'RIFT // CAVE'
+                    : 'DEN // SURFACE'
+                  : entity.kind
+              }
+              variant={
+                entity.kind === 'SAFEZONE'
+                  ? 'emerald'
+                  : entity.kind === 'DEN'
+                  ? 'amber'
+                  : entity.kind === 'ZONE'
+                  ? 'crimson'
+                  : 'neutral'
+              }
+            />
+            {coords && (
+              <StatusTag
+                label={isUnderground ? 'Y < 50 (CAVE)' : 'Y >= 50 (SURFACE)'}
+                variant="neutral"
+              />
+            )}
+          </div>
           <button
             type="button"
-            onClick={onClear}
+            onClick={onClose}
             className="border border-border-strong bg-canvas px-2 py-0.5 text-[10px] font-bold hover:bg-subheader"
           >
             [X]
@@ -105,9 +142,9 @@ export default function WorldInspectorPanel({ entity, onClear, lang = 'vi' }) {
 
         {/* Tọa độ & nút copy */}
         {coords ? (
-          <div className="border border-border-strong bg-canvas p-3">
+          <div className="border border-border-strong bg-canvas p-2.5">
             <div className="text-[10px] text-ink-secondary">
-              {lang === 'vi' ? 'TỌA ĐỘ THẾ GIỚI' : 'WORLD COORDINATES'} ({entity.world || coords.world})
+              {lang === 'vi' ? 'TỌA ĐỘ THẾ GIỚI' : 'COORDINATES'} ({selfWorld})
             </div>
             <div className="mt-1 flex items-center justify-between gap-2">
               <strong className="text-sm text-accent-emerald">
@@ -118,7 +155,7 @@ export default function WorldInspectorPanel({ entity, onClear, lang = 'vi' }) {
                 onClick={() => handleCopyCoords(coords)}
                 className="border border-border-strong bg-surface px-2 py-0.5 text-[10px] font-bold hover:bg-subheader"
               >
-                {copied ? '[COPIED]' : '[COPY XYZ]'}
+                {copied ? '[COPIED]' : '[COPY]'}
               </button>
             </div>
           </div>
@@ -130,7 +167,7 @@ export default function WorldInspectorPanel({ entity, onClear, lang = 'vi' }) {
           </div>
         )}
 
-        {/* Chi tiết riêng từng loại thực thể */}
+        {/* Chi tiết từng loại thực thể */}
         {entity.kind === 'ZONE' && (
           <div className="space-y-2 border-t border-border-subtle pt-2.5">
             <div className="flex justify-between">
@@ -190,11 +227,8 @@ export default function WorldInspectorPanel({ entity, onClear, lang = 'vi' }) {
         {entity.kind === 'DEN' && (
           <div className="space-y-2 border-t border-border-subtle pt-2.5">
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Loại / Cấp bậc:' : 'Type / Tier:'}</span>
-              <StatusTag
-                label={`${entity.isRift ? 'RIFT' : 'DEN'} // ${entity.tier}`}
-                variant="amber"
-              />
+              <span className="text-ink-secondary">{lang === 'vi' ? 'Cấp bậc / Bán kính:' : 'Tier / Aura:'}</span>
+              <strong>{entity.tier} • 150 blocks</strong>
             </div>
             <div className="flex justify-between">
               <span className="text-ink-secondary">{lang === 'vi' ? 'Trạng thái:' : 'State:'}</span>
@@ -228,6 +262,11 @@ export default function WorldInspectorPanel({ entity, onClear, lang = 'vi' }) {
               <span className="text-ink-secondary">{lang === 'vi' ? 'Bán kính bảo vệ:' : 'Protection Radius:'}</span>
               <strong>{entity.radius} blocks</strong>
             </div>
+            <div className="text-[11px] text-ink-secondary">
+              {lang === 'vi'
+                ? 'Chặn hoàn toàn xây dựng (trừ Admin) và triệt tiêu quái/Zone/Den.'
+                : 'Blocks all building (except Admin) and prevents mob/Zone/Den spawns.'}
+            </div>
           </div>
         )}
 
@@ -242,8 +281,16 @@ export default function WorldInspectorPanel({ entity, onClear, lang = 'vi' }) {
               <strong className="text-accent-emerald">{entity.visitFee?.formatted}</strong>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Quyền hiển thị:' : 'Access:'}</span>
-              <StatusTag label={entity.accessLevel} variant="emerald" />
+              <span className="text-ink-secondary">{lang === 'vi' ? 'Bảo vệ lãnh thổ:' : 'Protection:'}</span>
+              <strong>
+                {entity.blockProtection?.current
+                  ? lang === 'vi'
+                    ? 'Chặn quái + Khóa Block'
+                    : 'Anti-Spawn + Block Lock'
+                  : lang === 'vi'
+                  ? 'Chặn quái spawn'
+                  : 'Anti-Spawn Only'}
+              </strong>
             </div>
             {entity.taxStatus?.expiryTime > 0 && (
               <div className="flex justify-between">
@@ -251,6 +298,37 @@ export default function WorldInspectorPanel({ entity, onClear, lang = 'vi' }) {
                 <span>{formatDateTime(entity.taxStatus.expiryTime, lang)}</span>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Thông tin giao cắt & ghi đè lãnh thổ */}
+        {overriddenBy.length > 0 && (
+          <div className="space-y-1 border-2 border-accent-crimson bg-canvas p-2.5 text-[11px]">
+            <div className="font-bold text-accent-crimson">
+              {lang === 'vi'
+                ? '[BỊ GHI ĐÈ // CHẶN SPAWN QUÁI]:'
+                : '[OVERRIDDEN // SPAWN SUPPRESSED]:'}
+            </div>
+            {overriddenBy.map((item, idx) => (
+              <div key={idx} className="text-ink-primary">
+                • [{item.kind}] <strong>{item.label}</strong> (lấn {item.overlapBlocks}m)
+              </div>
+            ))}
+          </div>
+        )}
+
+        {suppressing.length > 0 && (
+          <div className="space-y-1 border border-accent-emerald bg-canvas p-2.5 text-[11px]">
+            <div className="font-bold text-accent-emerald">
+              {lang === 'vi'
+                ? '[ĐANG ÁP CHẾ / GHI ĐÈ LÊN]:'
+                : '[SUPPRESSING LOWER TERRITORIES]:'}
+            </div>
+            {suppressing.map((item, idx) => (
+              <div key={idx} className="text-ink-primary">
+                • [{item.kind}] <strong>{item.label}</strong> (lấn {item.overlapBlocks}m)
+              </div>
+            ))}
           </div>
         )}
       </div>
