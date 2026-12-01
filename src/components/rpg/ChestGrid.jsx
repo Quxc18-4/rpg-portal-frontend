@@ -42,26 +42,30 @@ export default function ChestGrid({
   })();
 
   return (
-    <div className="inline-block border-2 border-border-strong bg-[#C6C6C6] p-2.5">
+    <div className="inline-block max-w-full border-2 border-border-strong bg-[#C6C6C6] p-1.5 sm:p-2.5">
       {title && (
-        <div className="mb-2 flex items-center justify-between font-mono text-xs font-bold text-mc-slot-dark">
-          <span>{title}</span>
-          <span className="tabular-nums">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] font-bold text-mc-slot-dark sm:mb-2 sm:text-xs">
+          <span className="truncate">{title}</span>
+          <span className="shrink-0 tabular-nums">
             [{items.length}/{effectiveTotal} {lang === 'vi' ? 'Ô' : 'SLOTS'}]
           </span>
         </div>
       )}
 
-      <div className="grid grid-cols-9 gap-0.5">
-        {slots.map(({ index, item }) => (
-          <ItemSlotCell
-            key={index}
-            item={item}
-            slotIndex={showEmptyIndices ? index : null}
-            selected={item !== null && selectedSlot === index}
-            onClick={onSelectItem}
-          />
-        ))}
+      <div className="overflow-x-auto">
+        <div className="grid w-max grid-cols-9 gap-0.5">
+          {slots.map(({ index, item }) => (
+            <ItemSlotCell
+              key={index}
+              item={item}
+              size="responsive"
+              slotIndex={showEmptyIndices ? index : index}
+              showSlotIndex={showEmptyIndices}
+              selected={item !== null && selectedSlot === index}
+              onClick={onSelectItem}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

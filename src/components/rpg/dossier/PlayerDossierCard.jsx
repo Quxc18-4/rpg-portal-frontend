@@ -18,7 +18,7 @@ export default function PlayerDossierCard({
   const cleanGuildTag = String(profile.guild?.tag || '').trim();
 
   return (
-    <div className="space-y-3 border border-border-strong bg-surface p-4 font-mono text-xs">
+    <div className="space-y-3 border border-border-strong bg-surface p-3.5 font-mono text-xs sm:p-4">
       <div className="flex items-center justify-between border-b border-border-subtle pb-2">
         <span className="font-bold uppercase text-ink-primary">[CHARACTER DOSSIER]</span>
         {onSync && (
@@ -47,7 +47,7 @@ export default function PlayerDossierCard({
         showUuid
       />
 
-      <div className="grid grid-cols-2 gap-2 border-t border-border-subtle pt-2 tabular-nums">
+      <div className="grid grid-cols-1 gap-2 border-t border-border-subtle pt-2 tabular-nums sm:grid-cols-2">
         <div className="border border-border-subtle bg-canvas p-2">
           <div className="text-[10px] text-ink-secondary">CLASS // LEVEL</div>
           <div className="font-bold text-ink-primary">
@@ -62,7 +62,7 @@ export default function PlayerDossierCard({
         </div>
         <div className="border border-border-subtle bg-canvas p-2">
           <div className="text-[10px] text-ink-secondary">GUILD</div>
-          <div className="font-bold text-ink-primary">
+          <div className="truncate font-bold text-ink-primary">
             {profile.guild?.name ? (
               <Link
                 to={`/guilds/${profile.guild.id || profile.guild._id}`}
@@ -93,14 +93,14 @@ export default function PlayerDossierCard({
           <div className="mb-1.5 text-[10px] font-bold uppercase text-ink-secondary">
             [CHARACTER ATTRIBUTES]
           </div>
-          <div className="grid grid-cols-3 gap-1.5 tabular-nums">
+          <div className="grid grid-cols-2 gap-1.5 tabular-nums sm:grid-cols-3">
             {statEntries.map(([k, v]) => (
               <div
                 key={k}
-                className="flex items-center justify-between border border-border-subtle bg-canvas px-2 py-1 text-[11px]"
+                className="flex items-center justify-between gap-1 border border-border-subtle bg-canvas px-2 py-1 text-[11px]"
               >
-                <span className="uppercase text-ink-secondary">{k}</span>
-                <strong className="text-ink-primary">{v}</strong>
+                <span className="truncate uppercase text-ink-secondary">{k}</span>
+                <strong className="shrink-0 text-ink-primary">{v}</strong>
               </div>
             ))}
           </div>
@@ -120,10 +120,10 @@ export default function PlayerDossierCard({
                   key={s.slot}
                   type="button"
                   onClick={() => onSelectSlot?.(Number(s.slot))}
-                  className={`border border-border-strong px-2.5 py-1 text-[11px] font-bold ${
+                  className={`border px-2.5 py-1 text-[11px] font-bold ${
                     Number(s.slot) === Number(activeSlot)
-                      ? 'bg-ink-primary text-white'
-                      : 'bg-canvas text-ink-primary hover:bg-subheader'
+                      ? 'border-amber-500 bg-amber-500 text-[#141210]'
+                      : 'border-border-strong bg-canvas text-ink-primary hover:bg-subheader'
                   }`}
                 >
                   SLOT #{s.slot} (LV.{s.level ?? 1})

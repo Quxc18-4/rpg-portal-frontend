@@ -27,11 +27,11 @@ export default function FilterToolbar({
   }, [debouncedSearch, onSearchChange, searchValue]);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-3">
+    <div className="flex flex-col gap-3 border border-border-strong bg-surface p-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-wrap items-center gap-2.5">
         {onSearchChange && (
-          <div className="flex items-center border border-border-strong bg-canvas">
-            <span className="border-r border-border-subtle px-2.5 py-1.5 font-mono text-[11px] font-semibold text-ink-secondary">
+          <div className="flex w-full items-center border border-border-strong bg-canvas sm:w-auto">
+            <span className="shrink-0 border-r border-border-subtle px-2.5 py-1.5 font-mono text-[11px] font-semibold text-ink-secondary">
               {lang === 'vi' ? 'TÌM' : 'FIND'}
             </span>
             <input
@@ -42,7 +42,7 @@ export default function FilterToolbar({
                 searchPlaceholder ||
                 (lang === 'vi' ? 'Từ khóa, tên vật phẩm...' : 'Keyword, item name...')
               }
-              className="w-56 bg-transparent px-2.5 py-1.5 text-xs text-ink-primary outline-none placeholder:text-ink-secondary"
+              className="w-full bg-transparent px-2.5 py-1.5 text-xs text-ink-primary outline-none placeholder:text-ink-secondary sm:w-56"
             />
           </div>
         )}
@@ -50,11 +50,11 @@ export default function FilterToolbar({
         {filters.map((filter) => (
           <div
             key={filter.key}
-            className="flex items-center border border-border-strong bg-canvas"
+            className="flex w-full items-center border border-border-strong bg-canvas sm:w-auto"
           >
             <label
               htmlFor={`filter-${filter.key}`}
-              className="border-r border-border-subtle px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase text-ink-secondary"
+              className="shrink-0 border-r border-border-subtle px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase text-ink-secondary"
             >
               {filter.label}
             </label>
@@ -62,7 +62,7 @@ export default function FilterToolbar({
               id={`filter-${filter.key}`}
               value={filter.value ?? ''}
               onChange={(e) => filter.onChange(e.target.value)}
-              className="bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink-primary outline-none"
+              className="w-full bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink-primary outline-none sm:w-auto"
             >
               {filter.options.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -87,7 +87,7 @@ export default function FilterToolbar({
         )}
       </div>
 
-      {rightSlot && <div className="flex items-center gap-2">{rightSlot}</div>}
+      {rightSlot && <div className="flex flex-wrap items-center gap-2">{rightSlot}</div>}
     </div>
   );
 }

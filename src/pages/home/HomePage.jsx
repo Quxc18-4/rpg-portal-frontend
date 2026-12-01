@@ -7,6 +7,8 @@ import HeroBannerSection from './components/HeroBannerSection';
 import ClassShowcaseSection from './components/ClassShowcaseSection';
 import UpdateFeedSection from './components/UpdateFeedSection';
 import PostDetailModal from './components/PostDetailModal';
+import ClassEditorModal from './components/ClassEditorModal';
+import PostComposerModal from './components/PostComposerModal';
 
 function normalizeList(res, fallbackKey) {
   const raw = res?.data ?? res;
@@ -42,7 +44,10 @@ export default function HomePage() {
       .getClasses(isAdmin ? { includeInactive: true } : undefined)
       .then((res) => {
         if (!cancelled) {
-          setClasses(normalizeList(res, 'classes'));
+          const validClasses = normalizeList(res, 'classes')
+            .filter((c) => c && typeof c.code === 'string' && c.code.trim().length > 0)
+            .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+          setClasses(validClasses);
         }
       })
       .catch(() => {
@@ -87,6 +92,11 @@ export default function HomePage() {
     };
   }, [postsReloadKey]);
 
+  const reloadClasses = () => {
+    setLoadingClasses(true);
+    setClassesReloadKey((prev) => prev + 1);
+  };
+
   const reloadPosts = () => {
     setLoadingPosts(true);
     setPostsReloadKey((prev) => prev + 1);
@@ -110,8 +120,8 @@ export default function HomePage() {
     '';
 
   const latestPatch = posts[0]?.versionTag || classes[0]?.versionTag || 'Patch 1.0';
-  const showClassStudioPlaceholder = creatingClass || Boolean(editingClass);
-  const showPostStudioPlaceholder = creatingPost || Boolean(editingPost);
+  const isClassModalOpen = creatingClass || Boolean(editingClass);
+  const isPostModalOpen = creatingPost || Boolean(editingPost);
 
   return (
     <div className="space-y-8">
@@ -141,83 +151,28 @@ export default function HomePage() {
 
       <PostDetailModal post={selectedPost} onClose={() => setSelectedPost(null)} />
 
-      {/* Khung chờ ClassEditorModal (sẽ thay bằng form upload đầy đủ ở bước kế tiếp) */}
-      {showClassStudioPlaceholder && (
-        <div
-          onClick={() => {
+      {isClassModalOpen && (
+        <ClassEditorModal
+          key={editingClass?.code || 'create-class'}
+          initialClass={editingClass}
+          onClose={() => {
             setCreatingClass(false);
             setEditingClass(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="animate-fade-slide-up w-full max-w-lg border-2 border-border-strong bg-surface p-5 text-ink-primary"
-          >
-            <div className="flex items-center justify-between border-b border-border-strong pb-2 font-mono text-xs font-bold uppercase">
-              <span>
-                {editingClass
-                  ? `[ADMIN STUDIO // EDIT CLASS ${editingClass.code}]`
-                  : '[ADMIN STUDIO // CREATE CLASS]'}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setCreatingClass(false);
-                  setEditingClass(null);
-                  setClassesReloadKey((prev) => prev + 1);
-                }}
-                className="border border-border-strong px-2 py-0.5 hover:bg-ink-primary hover:text-white"
-              >
-                [X]
-              </button>
-            </div>
-            <p className="mt-3 font-mono text-xs text-ink-secondary">
-              {lang === 'vi'
-                ? 'Sẵn sàng tích hợp ClassEditorModal & trình upload media cục bộ.'
-                : 'Ready to mount ClassEditorModal & local media uploader.'}
-            </p>
-          </div>
-        </div>
+          onSaved={reloadClasses}
+        />
       )}
 
-      {/* Khung chờ PostComposerModal (sẽ thay bằng trình soạn bài đầy đủ ở bước kế tiếp) */}
-      {showPostStudioPlaceholder && (
-        <div
-          onClick={() => {
+      {isPostModalOpen && (
+        <PostComposerModal
+          key={editingPost?._id || editingPost?.id || 'create-post'}
+          initialPost={editingPost}
+          onClose={() => {
             setCreatingPost(false);
             setEditingPost(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="animate-fade-slide-up w-full max-w-lg border-2 border-border-strong bg-surface p-5 text-ink-primary"
-          >
-            <div className="flex items-center justify-between border-b border-border-strong pb-2 font-mono text-xs font-bold uppercase">
-              <span>
-                {editingPost
-                  ? `[ADMIN STUDIO // EDIT POST]`
-                  : '[ADMIN STUDIO // NEW DISPATCH]'}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setCreatingPost(false);
-                  setEditingPost(null);
-                }}
-                className="border border-border-strong px-2 py-0.5 hover:bg-ink-primary hover:text-white"
-              >
-                [X]
-              </button>
-            </div>
-            <p className="mt-3 font-mono text-xs text-ink-secondary">
-              {lang === 'vi'
-                ? 'Sẵn sàng tích hợp PostComposerModal & upload ảnh bìa.'
-                : 'Ready to mount PostComposerModal & cover image uploader.'}
-            </p>
-          </div>
-        </div>
+          onSaved={reloadPosts}
+        />
       )}
 
       <ConfirmModal

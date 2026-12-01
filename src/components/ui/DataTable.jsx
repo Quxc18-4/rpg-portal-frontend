@@ -4,84 +4,133 @@ export default function DataTable({
   rowKey,
   loading = false,
   emptyText = '[KHÔNG CÓ DỮ LIỆU]',
+  mobileCardMode = true,
 }) {
   return (
-    <div className="w-full overflow-x-auto border border-border-strong bg-surface">
-      <table className="w-full table-fixed border-collapse font-mono text-xs">
-        <colgroup>
-          {columns.map((col, idx) => (
-            <col
-              key={col.key || idx}
-              style={col.width ? { width: col.width } : undefined}
-              className={col.colClassName || ''}
-            />
-          ))}
-        </colgroup>
-        <thead>
-          <tr className="border-b border-border-strong bg-subheader text-ink-primary">
-            {columns.map((col, idx) => (
-              <th
-                key={col.key || idx}
-                className={`border-r border-border-subtle px-3 py-2.5 font-bold uppercase last:border-r-0 ${
-                  col.align === 'right'
-                    ? 'text-right'
-                    : col.align === 'center'
-                    ? 'text-center'
-                    : 'text-left'
-                } ${col.headerClassName || ''}`}
-              >
-                {col.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
+    <div className="w-full border border-border-strong bg-surface font-mono text-xs">
+      {/* MOBILE CARD VIEW (< 768px) */}
+      {mobileCardMode && (
+        <div className="divide-y divide-border-strong md:hidden">
           {loading ? (
-            <tr>
-              <td
-                colSpan={Math.max(1, columns.length)}
-                className="px-4 py-8 text-center text-ink-secondary"
-              >
-                [ĐANG TẢI DỮ LIỆU...]
-              </td>
-            </tr>
+            <div className="px-4 py-8 text-center text-ink-secondary">
+              [ĐANG TẢI DỮ LIỆU...]
+            </div>
           ) : rows.length === 0 ? (
-            <tr>
-              <td
-                colSpan={Math.max(1, columns.length)}
-                className="px-4 py-8 text-center text-ink-secondary"
-              >
-                {emptyText}
-              </td>
-            </tr>
+            <div className="px-4 py-8 text-center text-ink-secondary">{emptyText}</div>
           ) : (
             rows.map((row, rIdx) => {
               const key = typeof rowKey === 'function' ? rowKey(row, rIdx) : rIdx;
               return (
-                <tr
+                <div
                   key={key}
-                  className="border-b border-border-subtle odd:bg-surface even:bg-canvas/50 hover:bg-subheader/60 last:border-b-0"
+                  className="space-y-2 p-3.5 odd:bg-surface even:bg-canvas/60"
                 >
-                  {columns.map((col, cIdx) => (
-                    <td
-                      key={col.key || cIdx}
-                      className={`break-words border-r border-border-subtle px-3 py-2.5 align-top last:border-r-0 ${
-                        col.align === 'right'
-                          ? 'text-right'
-                          : col.align === 'center'
-                          ? 'text-center'
-                          : 'text-left'
-                      } ${col.cellClassName || ''}`}
-                    >
-                      {typeof col.render === 'function' ? col.render(row, rIdx) : row?.[col.key]}
-                    </td>
-                  ))}
-                </tr>
+                  {columns
+                    .filter((col) => !col.hideOnMobile)
+                    .map((col, cIdx) => {
+                      const content =
+                        typeof col.render === 'function'
+                          ? col.render(row, rIdx)
+                          : row?.[col.key];
+                      return (
+                        <div
+                          key={col.key || cIdx}
+                          className="flex items-start justify-between gap-3 border-b border-border-subtle/60 pb-1.5 last:border-b-0 last:pb-0"
+                        >
+                          <span className="shrink-0 text-[10px] font-bold uppercase text-ink-secondary">
+                            {col.mobileLabel || col.header}
+                          </span>
+                          <div className="min-w-0 break-words text-right text-ink-primary">
+                            {content}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
               );
             })
           )}
-        </tbody>
-      </table>
+        </div>
+      )}
+
+      {/* TABLET & DESKTOP TABLE VIEW */}
+      <div className={`${mobileCardMode ? 'hidden md:block' : 'block'} w-full overflow-x-auto`}>
+        <table className="w-full min-w-[680px] table-auto border-collapse lg:table-fixed">
+          <colgroup>
+            {columns.map((col, idx) => (
+              <col
+                key={col.key || idx}
+                style={col.width ? { width: col.width } : undefined}
+                className={col.colClassName || ''}
+              />
+            ))}
+          </colgroup>
+          <thead>
+            <tr className="border-b border-border-strong bg-subheader text-ink-primary">
+              {columns.map((col, idx) => (
+                <th
+                  key={col.key || idx}
+                  className={`border-r border-border-subtle px-3 py-2.5 font-bold uppercase last:border-r-0 ${
+                    col.align === 'right'
+                      ? 'text-right'
+                      : col.align === 'center'
+                      ? 'text-center'
+                      : 'text-left'
+                  } ${col.headerClassName || ''}`}
+                >
+                  {col.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td
+                  colSpan={Math.max(1, columns.length)}
+                  className="px-4 py-8 text-center text-ink-secondary"
+                >
+                  [ĐANG TẢI DỮ LIỆU...]
+                </td>
+              </tr>
+            ) : rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={Math.max(1, columns.length)}
+                  className="px-4 py-8 text-center text-ink-secondary"
+                >
+                  {emptyText}
+                </td>
+              </tr>
+            ) : (
+              rows.map((row, rIdx) => {
+                const key = typeof rowKey === 'function' ? rowKey(row, rIdx) : rIdx;
+                return (
+                  <tr
+                    key={key}
+                    className="border-b border-border-subtle odd:bg-surface even:bg-canvas/50 hover:bg-subheader/60 last:border-b-0"
+                  >
+                    {columns.map((col, cIdx) => (
+                      <td
+                        key={col.key || cIdx}
+                        className={`break-words border-r border-border-subtle px-3 py-2.5 align-top last:border-r-0 ${
+                          col.align === 'right'
+                            ? 'text-right'
+                            : col.align === 'center'
+                            ? 'text-center'
+                            : 'text-left'
+                        } ${col.cellClassName || ''}`}
+                      >
+                        {typeof col.render === 'function' ? col.render(row, rIdx) : row?.[col.key]}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

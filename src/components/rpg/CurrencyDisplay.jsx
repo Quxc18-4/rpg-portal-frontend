@@ -28,17 +28,17 @@ export default function CurrencyDisplay({
     <span
       className={`inline-flex flex-wrap items-center gap-1.5 font-mono text-xs font-semibold tabular-nums ${className}`}
     >
-      <span className="text-[#B45309]">
+      <span className="text-amber-400">
         {gold}
         {units.g}
       </span>
       <span className="text-border-subtle">/</span>
-      <span className="text-[#3F3F46]">
+      <span className="text-stone-300">
         {silver}
         {units.s}
       </span>
       <span className="text-border-subtle">/</span>
-      <span className="text-[#9A3412]">
+      <span className="text-orange-400">
         {copper}
         {units.c}
       </span>

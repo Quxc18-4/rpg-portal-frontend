@@ -29,12 +29,10 @@ export default function PlayerMarketHistoryPanel({
 }) {
   const [selectedTradeModal, setSelectedTradeModal] = useState(null);
 
-  // Local fallback state cho Trades (nếu trang cha truyền full array)
   const [localTradeSearch, setLocalTradeSearch] = useState('');
   const [localTradeSort, setLocalTradeSort] = useState('newest');
   const [localTradePage, setLocalTradePage] = useState(1);
 
-  // Local fallback state cho Auctions
   const [localAuctionStatus, setLocalAuctionStatus] = useState('ALL');
   const [localAuctionSearch, setLocalAuctionSearch] = useState('');
   const [localAuctionSort, setLocalAuctionSort] = useState('newest');
@@ -43,7 +41,6 @@ export default function PlayerMarketHistoryPanel({
   const isServerTrade = Boolean(onTradeQueryChange && tradeQuery);
   const isServerAuction = Boolean(onAuctionQueryChange && auctionQuery);
 
-  // ==================== XỬ LÝ TRADES ====================
   const processedTrades = useMemo(() => {
     if (isServerTrade) return tradesList;
 
@@ -98,7 +95,6 @@ export default function PlayerMarketHistoryPanel({
         currentTradePage * tradeLimit
       );
 
-  // ==================== XỬ LÝ AUCTIONS ====================
   const mergedAuctions = useMemo(() => {
     const activeTagged = activeAuctionsList.map((a) => ({
       ...a,
@@ -159,7 +155,6 @@ export default function PlayerMarketHistoryPanel({
     currentAuctionPage * auctionLimit
   );
 
-  // ==================== CỘT BẢNG ====================
   const tradeColumns = [
     {
       key: 'partner',
@@ -207,7 +202,7 @@ export default function PlayerMarketHistoryPanel({
         <button
           type="button"
           onClick={() => setSelectedTradeModal(row)}
-          className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold hover:bg-ink-primary hover:text-white"
+          className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold text-ink-primary hover:border-amber-500 hover:bg-amber-500 hover:text-[#141210]"
         >
           [{lang === 'vi' ? 'SOI RƯƠNG' : 'VIEW CHEST'}]
         </button>
@@ -268,7 +263,7 @@ export default function PlayerMarketHistoryPanel({
 
       {/* ==================== 1. DIRECT TRADES ==================== */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
+        <div className="flex flex-col gap-2.5 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs lg:flex-row lg:items-center lg:justify-between">
           <span className="font-bold uppercase text-ink-primary">
             [DIRECT TRADES // {lang === 'vi' ? 'LỊCH SỬ GIAO DỊCH TRỰC TIẾP' : 'DIRECT TRADES'}]
           </span>
@@ -287,7 +282,7 @@ export default function PlayerMarketHistoryPanel({
                 }
               }}
               placeholder={lang === 'vi' ? 'Tìm đối tác / vật phẩm...' : 'Search partner/item...'}
-              className="w-44 border border-border-strong bg-canvas px-2.5 py-1 text-[11px]"
+              className="w-full border border-border-strong bg-canvas px-2.5 py-1 text-[11px] text-ink-primary outline-none focus:border-amber-500 sm:w-44"
             />
 
             <select
@@ -301,7 +296,7 @@ export default function PlayerMarketHistoryPanel({
                   setLocalTradePage(1);
                 }
               }}
-              className="border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold"
+              className="w-full border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold text-ink-primary outline-none sm:w-auto"
             >
               <option value="newest">
                 {lang === 'vi' ? 'SẮP XẾP: MỚI NHẤT' : 'SORT: NEWEST'}
@@ -369,7 +364,7 @@ export default function PlayerMarketHistoryPanel({
 
       {/* ==================== 2. AUCTION HOUSE ==================== */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
+        <div className="flex flex-col gap-2.5 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs lg:flex-row lg:items-center lg:justify-between">
           <span className="font-bold uppercase text-ink-primary">
             [AUCTION HOUSE //{' '}
             {lang === 'vi' ? 'ĐANG BÁN & LỊCH SỬ ĐẤU GIÁ' : 'ACTIVE & PAST AUCTIONS'}]
@@ -387,7 +382,7 @@ export default function PlayerMarketHistoryPanel({
                   setLocalAuctionPage(1);
                 }
               }}
-              className="border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold"
+              className="w-full border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold text-ink-primary outline-none sm:w-auto"
             >
               <option value="ALL">STATUS: ALL</option>
               <option value="ACTIVE">ACTIVE</option>
@@ -408,7 +403,7 @@ export default function PlayerMarketHistoryPanel({
                 }
               }}
               placeholder={lang === 'vi' ? 'Tìm vật phẩm đấu giá...' : 'Search item...'}
-              className="w-40 border border-border-strong bg-canvas px-2.5 py-1 text-[11px]"
+              className="w-full border border-border-strong bg-canvas px-2.5 py-1 text-[11px] text-ink-primary outline-none focus:border-amber-500 sm:w-40"
             />
 
             <select
@@ -422,7 +417,7 @@ export default function PlayerMarketHistoryPanel({
                   setLocalAuctionPage(1);
                 }
               }}
-              className="border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold"
+              className="w-full border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold text-ink-primary outline-none sm:w-auto"
             >
               <option value="newest">
                 {lang === 'vi' ? 'SẮP XẾP: MỚI NHẤT' : 'SORT: NEWEST'}
@@ -487,21 +482,21 @@ export default function PlayerMarketHistoryPanel({
       {/* Modal soi rương giao dịch */}
       {selectedTradeModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4"
           onClick={() => setSelectedTradeModal(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-6xl overflow-y-auto border-2 border-border-strong bg-surface p-5 font-mono text-xs"
+            className="max-h-[90vh] w-full max-w-6xl overflow-y-auto border-2 border-border-strong bg-surface p-3.5 font-mono text-xs sm:p-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-border-strong pb-3">
-              <div className="font-bold uppercase text-ink-primary">
+            <div className="flex items-center justify-between gap-2 border-b border-border-strong pb-3">
+              <div className="truncate font-bold uppercase text-ink-primary">
                 [TRADE CHESTS // #{selectedTradeModal.id}]
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedTradeModal(null)}
-                className="border border-border-strong bg-canvas px-2.5 py-1 font-bold hover:bg-subheader"
+                className="shrink-0 border border-border-strong bg-canvas px-2.5 py-1 font-bold hover:bg-subheader"
               >
                 [X]
               </button>
@@ -515,13 +510,11 @@ export default function PlayerMarketHistoryPanel({
                     compact
                   />
                 </div>
-                <div className="min-w-[450px]">
-                  <ChestGrid
-                    items={selectedTradeModal.perspective?.offered?.items || []}
-                    totalSlots={18}
-                    mode="index"
-                  />
-                </div>
+                <ChestGrid
+                  items={selectedTradeModal.perspective?.offered?.items || []}
+                  totalSlots={18}
+                  mode="slot"
+                />
               </div>
               <div className="space-y-2 overflow-x-auto border border-border-strong bg-canvas p-3">
                 <div className="font-bold">
@@ -531,13 +524,11 @@ export default function PlayerMarketHistoryPanel({
                     compact
                   />
                 </div>
-                <div className="min-w-[450px]">
-                  <ChestGrid
-                    items={selectedTradeModal.perspective?.received?.items || []}
-                    totalSlots={18}
-                    mode="index"
-                  />
-                </div>
+                <ChestGrid
+                  items={selectedTradeModal.perspective?.received?.items || []}
+                  totalSlots={18}
+                  mode="slot"
+                />
               </div>
             </div>
           </div>

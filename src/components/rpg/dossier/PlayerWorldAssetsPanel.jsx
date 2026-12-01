@@ -43,7 +43,6 @@ export default function PlayerWorldAssetsPanel({
       if (cropSort === 'progress_desc') {
         return Number(b.progressPercent || 0) - Number(a.progressPercent || 0);
       }
-      // ready_first
       if (Boolean(b.isReady) !== Boolean(a.isReady)) return b.isReady ? 1 : -1;
       return Number(b.progressPercent || 0) - Number(a.progressPercent || 0);
     });
@@ -57,7 +56,7 @@ export default function PlayerWorldAssetsPanel({
   );
 
   return (
-    <div className="space-y-4 border border-border-strong bg-surface p-4 font-mono text-xs">
+    <div className="space-y-4 border border-border-strong bg-surface p-3.5 font-mono text-xs sm:p-4">
       {/* Hàng 1: Nghề nghiệp & Thú cưỡi chia 2 cột rộng */}
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="border border-border-subtle bg-canvas p-3">
@@ -97,6 +96,14 @@ export default function PlayerWorldAssetsPanel({
                   ? m.saddleStorage.items
                   : [];
                 const isOpen = Boolean(openMountSaddles[m.slot]);
+                const inferredSaddleSlots = Math.max(
+                  9,
+                  Number(m.saddleStorage?.size || m.saddleStorage?.capacity) ||
+                    Math.ceil(
+                      (Math.max(0, ...saddleItems.map((it) => Number(it.slot ?? 0))) + 1) / 9
+                    ) * 9
+                );
+
                 return (
                   <div key={m.slot} className="border border-border-strong bg-surface p-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -109,7 +116,11 @@ export default function PlayerWorldAssetsPanel({
                         onClick={() =>
                           setOpenMountSaddles((prev) => ({ ...prev, [m.slot]: !prev[m.slot] }))
                         }
-                        className="border border-border-strong bg-canvas px-2 py-0.5 text-[11px] font-bold hover:bg-subheader"
+                        className={`border px-2 py-0.5 text-[11px] font-bold ${
+                          isOpen
+                            ? 'border-amber-500 bg-amber-500 text-[#141210]'
+                            : 'border-border-strong bg-canvas text-ink-primary hover:bg-subheader'
+                        }`}
                       >
                         {isOpen
                           ? lang === 'vi'
@@ -124,7 +135,7 @@ export default function PlayerWorldAssetsPanel({
                       <div className="mt-2 overflow-x-auto border-t border-border-subtle pt-2">
                         <ChestGrid
                           items={saddleItems}
-                          totalSlots={Math.max(9, saddleItems.length)}
+                          totalSlots={inferredSaddleSlots}
                           mode="slot"
                         />
                       </div>
@@ -140,7 +151,7 @@ export default function PlayerWorldAssetsPanel({
       {/* Hàng 2: Nông trại (Crops) có Sort & Phân trang */}
       <div className="space-y-2.5 border border-border-subtle bg-canvas p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-bold text-ink-primary">
               [CROPS // {lang === 'vi' ? 'NÔNG TRẠI' : 'FARMING PLOTS'}:{' '}
               {cropsData?.totalPlots ?? cropsPlots.length}]
@@ -158,7 +169,7 @@ export default function PlayerWorldAssetsPanel({
                 setCropSort(e.target.value);
                 setCropPage(1);
               }}
-              className="border border-border-strong bg-surface px-2.5 py-1 text-[11px] font-bold"
+              className="w-full border border-border-strong bg-surface px-2.5 py-1 text-[11px] font-bold text-ink-primary outline-none sm:w-auto"
             >
               <option value="ready_first">
                 {lang === 'vi' ? 'SẮP XẾP: SẴN SÀNG TRƯỚC' : 'SORT: READY FIRST'}
@@ -218,7 +229,7 @@ export default function PlayerWorldAssetsPanel({
                     </div>
 
                     {coord && (
-                      <div className="flex items-center justify-between border-t border-border-subtle pt-1 text-[10px] text-ink-secondary">
+                      <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border-subtle pt-1 text-[10px] text-ink-secondary">
                         <span>
                           {coord.world} ({Math.round(coord.x)}, {Math.round(coord.y)},{' '}
                           {Math.round(coord.z)})

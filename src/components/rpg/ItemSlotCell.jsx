@@ -2,9 +2,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 const SIZE_CLASSES = {
-  sm: 'h-10 w-10 text-[10px]',
-  md: 'h-12 w-12 text-[11px]',
-  lg: 'h-14 w-14 text-xs',
+  sm: 'h-9 w-9 text-[9px] sm:h-10 sm:w-10 sm:text-[10px]',
+  md: 'h-10 w-10 text-[10px] sm:h-12 sm:w-12 sm:text-[11px]',
+  lg: 'h-12 w-12 text-[11px] sm:h-14 sm:w-14 sm:text-xs',
+  responsive: 'h-8 w-8 text-[9px] sm:h-10 sm:w-10 sm:text-[10px] md:h-12 md:w-12 md:text-[11px]',
 };
 
 function abbreviateMaterial(type) {
@@ -22,6 +23,9 @@ function abbreviateMaterial(type) {
 export default function ItemSlotCell({
   item = null,
   size = 'md',
+  slotIndex = null,
+  showSlotIndex = false,
+  selected = false,
   onClick,
   showTooltip = true,
   className = '',
@@ -65,7 +69,7 @@ export default function ItemSlotCell({
     <>
       <button
         type="button"
-        onClick={onClick}
+        onClick={() => onClick?.(item, slotIndex)}
         onMouseEnter={(e) => {
           setPointer({ x: e.clientX, y: e.clientY });
           setHovered(true);
@@ -74,19 +78,26 @@ export default function ItemSlotCell({
         onMouseLeave={() => setHovered(false)}
         className={`relative flex shrink-0 select-none flex-col items-center justify-center border border-[#373737] bg-[#8B8B8B] font-mono shadow-[inset_2px_2px_0_#373737,inset_-2px_-2px_0_#FFFFFF] ${
           SIZE_CLASSES[size] || SIZE_CLASSES.md
-        } ${hasItem ? 'cursor-pointer hover:brightness-110' : 'cursor-default'} ${className}`}
+        } ${selected ? 'z-10 ring-2 ring-amber-400 brightness-110' : ''} ${
+          hasItem ? 'cursor-pointer hover:brightness-110' : 'cursor-default'
+        } ${className}`}
       >
-        {hasItem && (
+        {hasItem ? (
           <>
             <span className="max-w-full truncate px-0.5 font-bold leading-none text-white drop-shadow-[1px_1px_0_#000]">
               {shortCode}
             </span>
             {amount > 1 && (
-              <span className="absolute bottom-0.5 right-1 text-[10px] font-bold leading-none text-white drop-shadow-[1px_1px_0_#000]">
+              <span className="absolute bottom-0.5 right-0.5 text-[9px] font-bold leading-none text-white drop-shadow-[1px_1px_0_#000] sm:right-1 sm:text-[10px]">
                 {amount}
               </span>
             )}
           </>
+        ) : (
+          showSlotIndex &&
+          slotIndex !== null && (
+            <span className="text-[9px] font-semibold text-[#555555]">{slotIndex}</span>
+          )
         )}
       </button>
 
@@ -98,7 +109,7 @@ export default function ItemSlotCell({
           <div
             ref={tooltipRef}
             style={{ left: `${coords.left}px`, top: `${coords.top}px` }}
-            className="pointer-events-none fixed z-[9999] max-h-[82vh] w-80 overflow-y-auto border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-3 font-mono text-xs text-white shadow-2xl"
+            className="pointer-events-none fixed z-[9999] max-h-[82vh] w-72 max-w-[90vw] overflow-y-auto border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-3 font-mono text-xs text-white shadow-2xl sm:w-80"
           >
             <div className="font-bold text-[#55FFFF]">
               {item.displayName || item.type} {amount > 1 ? `x${amount}` : ''}

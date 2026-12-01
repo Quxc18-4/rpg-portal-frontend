@@ -72,25 +72,25 @@ export default function PlayerInventoryViewer({
   };
 
   return (
-    <div className="space-y-4 border border-border-strong bg-surface p-4">
+    <div className="space-y-4 border border-border-strong bg-surface p-3.5 sm:p-4">
       {/* Header + Scan */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3 font-mono text-xs">
+      <div className="flex flex-col gap-2.5 border-b border-border-subtle pb-3 font-mono text-xs sm:flex-row sm:items-center sm:justify-between">
         <span className="font-bold uppercase text-ink-primary">
           [INVENTORY &amp; BAGS // SLOT #{activeSlot}]
         </span>
         {onSearch && (
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5">
+          <form onSubmit={handleSearchSubmit} className="flex w-full items-center gap-1.5 sm:w-auto">
             <input
               type="text"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder={lang === 'vi' ? 'Tìm trong mọi túi...' : 'Search all bags...'}
-              className="w-56 border border-border-strong bg-canvas px-2.5 py-1 text-xs"
+              className="w-full border border-border-strong bg-canvas px-2.5 py-1 text-xs text-ink-primary outline-none focus:border-amber-500 sm:w-56"
             />
             <button
               type="submit"
               disabled={searching}
-              className="border border-border-strong bg-ink-primary px-3 py-1 font-bold text-white disabled:opacity-40"
+              className="shrink-0 border border-amber-500 bg-amber-500 px-3 py-1 font-bold text-[#141210] hover:bg-amber-400 disabled:opacity-40"
             >
               {searching ? '[...]' : '[SCAN]'}
             </button>
@@ -101,15 +101,15 @@ export default function PlayerInventoryViewer({
       {/* Kết quả quét vật phẩm xuyên túi */}
       {searchResults && (
         <div className="space-y-1.5 border border-border-strong bg-canvas p-3 font-mono text-xs">
-          <div className="flex items-center justify-between font-bold">
-            <span>
+          <div className="flex items-center justify-between gap-2 font-bold">
+            <span className="break-all">
               [MATCHED: {searchResults.totalMatched ?? 0} SLOTS (x
               {searchResults.totalQuantity ?? 0}) FOR &quot;{searchResults.keyword}&quot;]
             </span>
             <button
               type="button"
               onClick={() => setSearchResults(null)}
-              className="border border-border-strong bg-surface px-1.5 py-0.5 text-[10px] hover:bg-subheader"
+              className="shrink-0 border border-border-strong bg-surface px-1.5 py-0.5 text-[10px] hover:bg-subheader"
             >
               [X]
             </button>
@@ -119,9 +119,9 @@ export default function PlayerInventoryViewer({
             return (
               <div
                 key={idx}
-                className="flex items-center justify-between gap-2 border-t border-border-subtle pt-1.5 text-[11px]"
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-1.5 text-[11px]"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <ItemSlotCell item={m} size="sm" onClick={() => setInspectedItem(m)} />
                   <button
                     type="button"
@@ -134,7 +134,7 @@ export default function PlayerInventoryViewer({
                         setShowEnderChest(true);
                       }
                     }}
-                    className="text-left font-bold text-ink-primary hover:text-accent-emerald"
+                    className="truncate text-left font-bold text-ink-primary hover:text-accent-emerald"
                   >
                     {m.displayName || m.type || 'ITEM'} x{m.amount ?? 1}
                   </button>
@@ -155,9 +155,9 @@ export default function PlayerInventoryViewer({
         </div>
       )}
 
-      {/* Khối kho chính: Túi đồ (27 ô) + Hotbar (9 ô) bên trái, Trang bị & Tay phụ bên phải */}
-      <div className="flex flex-wrap items-start gap-6 overflow-x-auto">
-        <div className="space-y-4">
+      {/* Khối kho chính: Túi đồ (27 ô) + Hotbar (9 ô) và Trang bị & Tay phụ */}
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
+        <div className="space-y-4 overflow-x-auto">
           <ChestGrid
             title={lang === 'vi' ? 'TÚI ĐỒ CHÍNH (27 Ô)' : 'MAIN INVENTORY (27 SLOTS)'}
             items={vanillaInventory}
@@ -174,11 +174,11 @@ export default function PlayerInventoryViewer({
           />
         </div>
 
-        <div className="border border-border-strong bg-canvas p-3 font-mono text-xs">
+        <div className="w-full border border-border-strong bg-canvas p-3 font-mono text-xs lg:w-auto lg:min-w-[220px]">
           <div className="mb-2.5 border-b border-border-subtle pb-1.5 text-[11px] font-bold uppercase text-ink-primary">
             [{lang === 'vi' ? 'TRANG BỊ & TAY PHỤ' : 'ARMOR & OFFHAND'}]
           </div>
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-1">
             {EQUIPMENT_SLOTS.map((eq) => {
               const eqItem = slotItemMap.get(eq.slot) || null;
               return (
@@ -188,7 +188,7 @@ export default function PlayerInventoryViewer({
                     size="md"
                     onClick={eqItem ? () => setInspectedItem(eqItem) : undefined}
                   />
-                  <div className="min-w-[96px]">
+                  <div className="min-w-0 flex-1">
                     <div className="text-[10px] font-bold text-ink-secondary">
                       {lang === 'vi' ? eq.labelVi : eq.labelEn}
                     </div>
@@ -205,7 +205,7 @@ export default function PlayerInventoryViewer({
 
       {/* Ender Chest */}
       <div className="border border-border-strong bg-canvas p-3 font-mono text-xs">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="font-bold uppercase text-ink-primary">
               [ENDER CHEST // RƯƠNG ENDER (27 Ô)]
@@ -217,7 +217,7 @@ export default function PlayerInventoryViewer({
           <button
             type="button"
             onClick={() => setShowEnderChest((prev) => !prev)}
-            className="border border-border-strong bg-surface px-2.5 py-1 text-[11px] font-bold text-ink-primary hover:bg-ink-primary hover:text-white"
+            className="border border-border-strong bg-surface px-2.5 py-1 text-[11px] font-bold text-ink-primary hover:border-amber-500 hover:bg-amber-500 hover:text-[#141210]"
           >
             {showEnderChest
               ? lang === 'vi'
@@ -305,10 +305,10 @@ export default function PlayerInventoryViewer({
                       onClick={() =>
                         setOpenBackpacks((prev) => ({ ...prev, [bagKey]: !prev[bagKey] }))
                       }
-                      className={`border border-border-strong px-2.5 py-1 text-[11px] font-bold ${
+                      className={`border px-2.5 py-1 text-[11px] font-bold ${
                         isOpen
-                          ? 'bg-ink-primary text-white'
-                          : 'bg-canvas text-ink-primary hover:bg-subheader'
+                          ? 'border-amber-500 bg-amber-500 text-[#141210]'
+                          : 'border-border-strong bg-canvas text-ink-primary hover:bg-subheader'
                       }`}
                     >
                       {isOpen
@@ -341,21 +341,21 @@ export default function PlayerInventoryViewer({
       {/* Modal soi chi tiết vật phẩm khi click */}
       {inspectedItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={() => setInspectedItem(null)}
         >
           <div
             className="w-full max-w-md border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-4 font-mono text-xs text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/15 pb-2">
+            <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-2">
               <span className="font-bold text-[#55FFFF]">
                 {inspectedItem.displayName || inspectedItem.type} x{inspectedItem.amount ?? 1}
               </span>
               <button
                 type="button"
                 onClick={() => setInspectedItem(null)}
-                className="border border-white/30 px-2 py-0.5 text-[#AAAAAA] hover:text-white"
+                className="shrink-0 border border-white/30 px-2 py-0.5 text-[#AAAAAA] hover:text-white"
               >
                 [X]
               </button>

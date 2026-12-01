@@ -1,6 +1,6 @@
 const VARIANT_CLASSES = {
   neutral: 'border-border-subtle bg-canvas text-ink-secondary',
-  dark: 'border-border-strong bg-ink-primary text-white',
+  dark: 'border-amber-500/70 bg-subheader text-amber-300',
   emerald: 'border-accent-emerald bg-surface text-accent-emerald',
   amber: 'border-accent-amber bg-surface text-accent-amber',
   crimson: 'border-accent-crimson bg-surface text-accent-crimson',

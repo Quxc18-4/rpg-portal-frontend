@@ -33,7 +33,7 @@ export default function PaginationBar({
           &lt; {lang === 'vi' ? 'TRƯỚC' : 'PREV'}
         </button>
 
-        <span className="border border-border-strong bg-ink-primary px-3 py-1 font-semibold text-white tabular-nums">
+        <span className="border border-amber-500 bg-amber-500 px-3 py-1 font-bold text-[#141210] tabular-nums">
           {safePage}
         </span>
 

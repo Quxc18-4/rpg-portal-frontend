@@ -25,12 +25,20 @@ export const contentApi = {
   updatePost: (id, payload) => axiosClient.put(`/content/posts/${id}`, payload),
   deletePost: (id) => axiosClient.delete(`/content/posts/${id}`),
 
-  // Local Media Upload (Multipart + Progress)
-  uploadMedia: (file, onProgress) => {
+  // Local Media Upload (Multipart + Folder Routing + Progress)
+  uploadMedia: (file, meta = {}, onProgress) => {
+    const { version, scope, classCode, assetName, skillName } = meta;
     const formData = new FormData();
+
+    if (version) formData.append('version', version);
+    if (scope) formData.append('scope', scope);
+    if (classCode) formData.append('classCode', classCode);
+    if (assetName) formData.append('assetName', assetName);
+    if (skillName) formData.append('skillName', skillName);
     formData.append('file', file);
 
     return axiosClient.post('/content/upload', formData, {
+      params: { version, scope, classCode, assetName, skillName },
       headers: { 'Content-Type': 'multipart/form-data' },
       onUploadProgress: (progressEvent) => {
         if (!onProgress || !progressEvent.total) return;

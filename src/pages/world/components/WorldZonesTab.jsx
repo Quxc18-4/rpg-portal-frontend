@@ -6,10 +6,36 @@ import { getZoneRadiusByStage } from '../../../utils/worldLocalization.util';
 
 const PAGE_SIZE = 10;
 
+const STAGE_OBJECTIVES = {
+  1: 25,
+  2: 50,
+  3: 75,
+  4: 100,
+};
+
+function getStageTarget(zone) {
+  const stage = Number(zone?.growthStage);
+  if (STAGE_OBJECTIVES[stage]) return STAGE_OBJECTIVES[stage];
+  if (Number(zone?.progress?.objective) > 0) return Number(zone.progress.objective);
+  if (Number(zone?.targetKills) > 0) return Number(zone.targetKills);
+  return 25;
+}
+
+function getKilledCount(zone) {
+  if (typeof zone?.progress === 'object' && zone.progress !== null) {
+    return Number(zone.progress.killed) || 0;
+  }
+  return Number(zone?.progress ?? zone?.killCount ?? zone?.currentKills) || 0;
+}
+
 function formatCountdown(ms) {
   const totalSec = Math.max(0, Math.floor(Number(ms || 0) / 1000));
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
+  if (mins >= 60) {
+    const hrs = Math.floor(mins / 60);
+    return `${hrs}h ${mins % 60}m`;
+  }
   return `${mins}m ${String(secs).padStart(2, '0')}s`;
 }
 
@@ -97,6 +123,10 @@ export default function WorldZonesTab({
       header: lang === 'vi' ? 'GIAI ĐOẠN // TIẾN ĐỘ' : 'STAGE // PROGRESS',
       render: (row) => {
         const isDead = row.state === 'DEAD_ZONE';
+        const currentKills = getKilledCount(row);
+        const targetKills = getStageTarget(row);
+        const respawnMs = row.deadRemainingMs ?? row.respawnRemainingMs ?? row.remainingMs;
+
         return (
           <div className="space-y-1 font-mono text-xs tabular-nums">
             <StatusTag
@@ -105,10 +135,12 @@ export default function WorldZonesTab({
             />
             <div className="text-[11px] text-ink-secondary">
               {isDead
-                ? `${lang === 'vi' ? 'Còn lại:' : 'Despawns:'} ${formatCountdown(
-                    row.deadRemainingMs
-                  )}`
-                : `${row.progress?.killed ?? 0} / ${row.progress?.objective ?? 100}`}
+                ? respawnMs
+                  ? `${lang === 'vi' ? 'Tan biến sau' : 'Despawns in'}: ${formatCountdown(respawnMs)}`
+                  : lang === 'vi'
+                  ? 'Đang tái tạo...'
+                  : 'Regenerating...'
+                : `${currentKills} / ${targetKills}`}
             </div>
           </div>
         );

@@ -9,29 +9,29 @@
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  /* Bảng màu phẳng Tactical RPG Ledger */
-  --color-canvas: #F4F3EF;
-  --color-surface: #FFFFFF;
-  --color-subheader: #EAE7DF;
-  --color-stage-dark: #141416;
-  --color-stage-elevated: #18181B;
+  /* Bảng màu phẳng Dark Obsidian RPG Ledger */
+  --color-canvas: #0E0C0A;
+  --color-surface: #161412;
+  --color-subheader: #1F1B17;
+  --color-stage-dark: #12100E;
+  --color-stage-elevated: #1B1815;
 
-  --color-ink-primary: #141416;
-  --color-ink-secondary: #52525B;
+  --color-ink-primary: #F5F5F4;
+  --color-ink-secondary: #A8A29E;
 
-  --color-border-strong: #18181B;
-  --color-border-subtle: #D6D3CD;
+  --color-border-strong: #3A322A;
+  --color-border-subtle: #2A241E;
 
-  --color-accent-emerald: #0F766E;
-  --color-accent-amber: #B45309;
-  --color-accent-crimson: #B91C1C;
+  --color-accent-emerald: #10B981;
+  --color-accent-amber: #F59E0B;
+  --color-accent-crimson: #EF4444;
 
   /* Bảng màu Minecraft Native UI */
   --color-mc-slot: #8B8B8B;
   --color-mc-slot-dark: #373737;
   --color-mc-slot-light: #FFFFFF;
   --color-mc-tooltip-bg: #100010;
-  --color-mc-tooltip-border: #2A0066;
+  --color-mc-tooltip-border: #5000FF;
 }
 
 @keyframes slowPanZoom {
@@ -63,17 +63,79 @@
   *::after {
     border-radius: 0px !important;
     background-image: none !important;
+    scrollbar-width: thin;
+    scrollbar-color: #3A322A #12100E;
   }
 
+  :root,
+  html,
   body {
-    background-color: #F4F3EF;
-    color: #141416;
+    color-scheme: dark;
+    background-color: #0E0C0A;
+    color: #F5F5F4;
     font-family: var(--font-sans);
+  }
+
+  /* Thanh cuộn tối mỏng thay thế thanh trượt trắng mặc định */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #12100E;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #3A322A;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #F59E0B;
+  }
+
+  /* Ẩn nút mũi tên trắng mặc định của input[type="number"] (đã có nút - / + riêng) */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Sửa triệt để các nút/tab dùng bg-ink-primary (bị biến thành nền trắng) và hiệu ứng hover */
+.bg-ink-primary {
+  background-color: #F59E0B !important;
+  border-color: #F59E0B !important;
+  color: #141210 !important;
+}
+
+.bg-ink-primary:not(:disabled):hover,
+.hover\:bg-ink-primary:not(:disabled):hover {
+  background-color: #FBBF24 !important;
+  border-color: #FBBF24 !important;
+  color: #141210 !important;
+}
+
+.bg-accent-amber:not(:disabled):hover {
+  background-color: #FBBF24 !important;
+  border-color: #FBBF24 !important;
+  color: #141210 !important;
+}
+
+.bg-accent-emerald:not(:disabled):hover {
+  background-color: #34D399 !important;
+  border-color: #34D399 !important;
+  color: #141210 !important;
 }
 
 @layer utilities {
