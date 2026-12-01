@@ -1,5 +1,11 @@
 export const PRIMARY_NAV_ITEMS = [
   {
+    key: 'home',
+    path: '/',
+    minRole: 'GUEST',
+    label: { vi: 'TRANG CHỦ', en: 'HOME' },
+  },
+  {
     key: 'market',
     path: '/market',
     minRole: 'GUEST',

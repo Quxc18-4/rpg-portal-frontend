@@ -1,6 +1,7 @@
-import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import AppShell from '../layouts/AppShell';
 import ProtectedRoute from '../layouts/ProtectedRoute';
+import HomePage from '../pages/home/HomePage';
 import LoginPage from '../pages/auth/LoginPage';
 import AuctionMarketPage from '../pages/market/AuctionMarketPage';
 import LicenseMarketPage from '../pages/market/LicenseMarketPage';
@@ -22,7 +23,7 @@ const router = createBrowserRouter([
     path: '/',
     element: <AppShell />,
     children: [
-      { index: true, element: <Navigate to="/market" replace /> },
+      { index: true, element: <HomePage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'market', element: <AuctionMarketPage /> },
       { path: 'market/licenses', element: <LicenseMarketPage /> },
