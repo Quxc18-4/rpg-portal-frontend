@@ -9,22 +9,26 @@ const DEFAULT_WAYSTONE_RADIUS = 50;
 // Mã màu Zone theo Stage: Trắng Bạc -> Xanh Lá -> Xanh Dương -> Tím
 const STAGE_PALETTE = {
   1: {
-    fill: 'rgba(255, 255, 255, 0.68)',
+    fill: 'rgba(255, 255, 255, 0.72)',
+    dot: 'rgba(71, 85, 105, 0.45)',
     stroke: '#64748B',
     text: '#334155',
   },
   2: {
-    fill: 'rgba(22, 163, 74, 0.14)',
+    fill: 'rgba(22, 163, 74, 0.15)',
+    dot: 'rgba(22, 163, 74, 0.48)',
     stroke: '#16A34A',
     text: '#15803D',
   },
   3: {
-    fill: 'rgba(37, 99, 235, 0.14)',
+    fill: 'rgba(37, 99, 235, 0.15)',
+    dot: 'rgba(37, 99, 235, 0.48)',
     stroke: '#2563EB',
     text: '#1D4ED8',
   },
   4: {
-    fill: 'rgba(124, 58, 237, 0.15)',
+    fill: 'rgba(124, 58, 237, 0.16)',
+    dot: 'rgba(124, 58, 237, 0.50)',
     stroke: '#7C3AED',
     text: '#6D28D9',
   },
@@ -59,12 +63,26 @@ function createDiagonalHatchPattern(ctx, strokeStyle = 'rgba(20, 20, 22, 0.34)')
   return ctx.createPattern(tile, 'repeat');
 }
 
+function createDotMatrixPattern(ctx, dotColor) {
+  const tile = document.createElement('canvas');
+  tile.width = 10;
+  tile.height = 10;
+  const tCtx = tile.getContext('2d');
+  if (!tCtx) return null;
+
+  tCtx.fillStyle = dotColor;
+  tCtx.fillRect(2, 2, 2, 2);
+  tCtx.fillRect(7, 7, 2, 2);
+
+  return ctx.createPattern(tile, 'repeat');
+}
+
 function drawCenteredLabel(ctx, text, x, y, textColor) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(244, 243, 239, 0.92)';
+  ctx.strokeStyle = 'rgba(244, 243, 239, 0.94)';
   ctx.strokeText(text, x, y);
   ctx.fillStyle = textColor;
   ctx.fillText(text, x, y);
@@ -207,6 +225,14 @@ export default function WorldRadarCanvas({
     offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const hatchPattern = createDiagonalHatchPattern(offCtx, 'rgba(20, 20, 22, 0.36)');
+    const deadDotPattern = createDotMatrixPattern(offCtx, 'rgba(82, 82, 91, 0.42)');
+    const stageDotPatterns = {
+      1: createDotMatrixPattern(offCtx, STAGE_PALETTE[1].dot),
+      2: createDotMatrixPattern(offCtx, STAGE_PALETTE[2].dot),
+      3: createDotMatrixPattern(offCtx, STAGE_PALETTE[3].dot),
+      4: createDotMatrixPattern(offCtx, STAGE_PALETTE[4].dot),
+    };
+
     const { x: camX, z: camZ, zoom } = camera;
 
     // 1. Nền giấy chiến thuật
@@ -254,7 +280,6 @@ export default function WorldRadarCanvas({
       }
     }
 
-    // Chuẩn bị vòng tròn theo bán kính thực tế từng loại thực thể
     const rank1Safezones = safezones.map((sz) => {
       const { sx, sy } = worldToScreen(sz.coordinates.x, sz.coordinates.z);
       const radiusBlocks = getTerritoryRadius(sz, 'SAFEZONE');
@@ -283,7 +308,15 @@ export default function WorldRadarCanvas({
     const drawTerritoryWithOverrides = (
       circle,
       higherCircles,
-      { fillStyle, strokeStyle, lineDash = [], isSelected = false, secondaryRingColor = null }
+      {
+        fillStyle,
+        strokeStyle,
+        lineDash = [],
+        isSelected = false,
+        secondaryRingColor = null,
+        secondaryRingDash = [],
+        secondaryRingOffset = 3,
+      }
     ) => {
       offCtx.save();
       offCtx.globalCompositeOperation = 'source-over';
@@ -327,24 +360,24 @@ export default function WorldRadarCanvas({
 
       ctx.save();
       ctx.setLineDash(lineDash);
-      ctx.lineWidth = isSelected ? 2.5 : 1.65;
+      ctx.lineWidth = isSelected ? 2.5 : 1.75;
       ctx.strokeStyle = isSelected ? '#141416' : strokeStyle;
       ctx.beginPath();
       ctx.arc(circle.sx, circle.sy, circle.rPx, 0, Math.PI * 2);
       ctx.stroke();
 
-      if (secondaryRingColor) {
-        ctx.setLineDash([]);
+      if (secondaryRingColor && circle.rPx + secondaryRingOffset > 6) {
+        ctx.setLineDash(secondaryRingDash);
         ctx.lineWidth = 1.25;
         ctx.strokeStyle = secondaryRingColor;
         ctx.beginPath();
-        ctx.arc(circle.sx, circle.sy, circle.rPx + 3, 0, Math.PI * 2);
+        ctx.arc(circle.sx, circle.sy, circle.rPx + secondaryRingOffset, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.restore();
     };
 
-    // --- LỚP 4: ZONES (Trắng Bạc -> Xanh Lá -> Xanh Dương -> Tím; Hang động viền nét đứt) ---
+    // --- LỚP 4: ZONES (Hướng 2: Mặt đất = nền trơn + viền liền + tâm đặc | Hang động = chấm bi + viền kép nét đứt + tâm rỗng) ---
     const higherThanZones = [...rank1Safezones, ...rank2Waystones, ...rank3Dens];
     for (const item of rank4Zones) {
       const z = item.raw;
@@ -354,27 +387,43 @@ export default function WorldRadarCanvas({
       const stage = Math.min(4, Math.max(1, Number(z.growthStage || 1)));
       const palette = STAGE_PALETTE[stage] || STAGE_PALETTE[1];
 
-      const fillStyle = isDead ? 'rgba(82, 82, 91, 0.12)' : palette.fill;
       const strokeStyle = isDead ? '#52525B' : palette.stroke;
-      const lineDash = isDead ? [2, 4] : isCave ? [7, 4] : [];
+      const dotPattern = isDead ? deadDotPattern : stageDotPatterns[stage];
+      const fillStyle = isCave
+        ? dotPattern || 'rgba(100, 116, 139, 0.14)'
+        : isDead
+        ? 'rgba(82, 82, 91, 0.12)'
+        : palette.fill;
 
       drawTerritoryWithOverrides(item, higherThanZones, {
         fillStyle,
         strokeStyle,
-        lineDash,
+        lineDash: isDead ? [2, 4] : isCave ? [6, 4] : [],
         isSelected,
+        // Viền kép nét đứt bên trong cho vùng hang động
+        secondaryRingColor: isCave ? strokeStyle : null,
+        secondaryRingDash: isCave ? [3, 4] : [],
+        secondaryRingOffset: -4,
       });
 
-      // Điểm tâm Zone
-      ctx.fillStyle = strokeStyle;
-      ctx.fillRect(item.sx - 3.5, item.sy - 3.5, 7, 7);
-      if (stage === 1 && !isDead) {
-        ctx.strokeStyle = '#141416';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(item.sx - 3.5, item.sy - 3.5, 7, 7);
+      // Điểm tâm Zone: Mặt đất = vuông đặc (■) | Hang động = vuông rỗng (□)
+      if (isCave) {
+        ctx.fillStyle = '#F4F3EF';
+        ctx.fillRect(item.sx - 4, item.sy - 4, 8, 8);
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 1.75;
+        ctx.strokeRect(item.sx - 4, item.sy - 4, 8, 8);
+      } else {
+        ctx.fillStyle = strokeStyle;
+        ctx.fillRect(item.sx - 3.5, item.sy - 3.5, 7, 7);
+        if (stage === 1 && !isDead) {
+          ctx.strokeStyle = '#141416';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(item.sx - 3.5, item.sy - 3.5, 7, 7);
+        }
       }
 
-      // Nhãn căn giữa theo tâm (item.sx), không gắn chữ VIP
+      // Nhãn căn giữa theo tâm
       if (zoom >= 0.14 || isSelected) {
         ctx.font = 'bold 10px "JetBrains Mono", monospace';
         const compactLabel =
@@ -438,6 +487,8 @@ export default function WorldRadarCanvas({
         lineDash: hasBlockProt ? [] : [5, 3],
         isSelected,
         secondaryRingColor: hasBlockProt ? '#0369A1' : null,
+        secondaryRingDash: [],
+        secondaryRingOffset: 3,
       });
 
       ctx.save();
@@ -463,7 +514,7 @@ export default function WorldRadarCanvas({
       }
     }
 
-    // --- LỚP 1: SAFEZONE (Màu Vàng Kim / Hổ Phách) ---
+    // --- LỚP 1: SAFEZONE (Màu Vàng Kim) ---
     for (const item of rank1Safezones) {
       const sz = item.raw;
       const isSelected = selectedEntity?.kind === 'SAFEZONE' && selectedEntity?.id === sz.id;
@@ -738,18 +789,22 @@ export default function WorldRadarCanvas({
         </div>
       </div>
 
-      {/* Thanh chú giải ký hiệu mới */}
+      {/* Thanh chú giải ký hiệu */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-canvas px-3 py-1.5 text-[11px]">
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-bold text-[#A16207]">[■ SAFEZONE]</span>
           <span className="font-bold text-[#0284C7]">[◆ WAYSTONE]</span>
           <span className="font-bold text-[#DC2626]">[▲ DEN / ▼ RIFT (150m)]</span>
-          <span className="font-bold text-[#475569]">[□ S1: 50m]</span>
-          <span className="font-bold text-[#16A34A]">[■ S2: 100m]</span>
-          <span className="font-bold text-[#2563EB]">[■ S3: 150m]</span>
-          <span className="font-bold text-[#7C3AED]">[■ S4: 200m]</span>
-          <span className="font-bold text-ink-secondary">[--- HANG ĐỘNG]</span>
-          <span className="font-bold text-ink-secondary">[/// BỊ GHI ĐÈ]</span>
+          <span className="font-bold text-[#475569]">[S1: 50m]</span>
+          <span className="font-bold text-[#16A34A]">[S2: 100m]</span>
+          <span className="font-bold text-[#2563EB]">[S3: 150m]</span>
+          <span className="font-bold text-[#7C3AED]">[S4: 200m]</span>
+          <span className="font-bold text-ink-primary">
+            {lang === 'vi' ? '[■ MẶT ĐẤT: NỀN TRƠN]' : '[■ SURFACE: SOLID]'}
+          </span>
+          <span className="font-bold text-ink-secondary">
+            {lang === 'vi' ? '[□ HANG ĐỘNG: CHẤM BI + VIỀN KÉP]' : '[□ CAVE: DOTS + DOUBLE DASH]'}
+          </span>
         </div>
       </div>
 

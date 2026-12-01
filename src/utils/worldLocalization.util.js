@@ -80,8 +80,8 @@ const FAMILY_TRANSLATIONS = {
   poison_slime_tribe: { vi: 'Chủng Tộc Slime Độc', en: 'Poison Slime Tribe' },
   poison_slime_swamp: { vi: 'Chủng Tộc Slime Độc', en: 'Poison Slime Tribe' },
 
-  heat_slime_tribe: { vi: 'Chủng Tộc Slime Dung Nham', en: 'Magma Slime Tribe' },
-  heat_slime_pool: { vi: 'Chủng Tộc Slime Dung Nham', en: 'Magma Slime Tribe' },
+  heat_slime_tribe: { vi: 'Chủng Tộc Slime Nhiệt', en: 'Heat Slime Tribe' },
+  heat_slime_pool: { vi: 'Chủng Tộc Slime Nhiệt', en: 'Heat Slime Tribe' },
 
   spider_tribe: { vi: 'Bầy Nhện Khổng Lồ', en: 'Giant Spider Brood' },
   spider_nest: { vi: 'Bầy Nhện Khổng Lồ', en: 'Giant Spider Brood' },
@@ -118,7 +118,7 @@ const MOB_TRANSLATIONS = {
   slime_doc_nho: { vi: 'Slime Độc Nhỏ', en: 'Small Venom Slime' },
   slime_doc: { vi: 'Slime Độc', en: 'Venom Slime' },
   slime_doc_biendi: { vi: 'Slime Độc Biến Dị', en: 'Mutated Venom Slime' },
-  slime_lua: { vi: 'Slime Dung Nham', en: 'Magma Slime' },
+  slime_lua: { vi: 'Slime Lửa', en: 'Fire Slime' },
   // Spider
   nhencon: { vi: 'Nhện Con', en: 'Spiderling' },
   nhentho: { vi: 'Nhện Thợ', en: 'Worker Spider' },
