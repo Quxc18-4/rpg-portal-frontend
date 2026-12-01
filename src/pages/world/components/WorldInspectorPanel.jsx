@@ -10,6 +10,13 @@ const PRIORITY_RANK = {
   ZONE: 4,
 };
 
+const STAGE_OBJECTIVES = {
+  1: 25,
+  2: 50,
+  3: 75,
+  4: 100,
+};
+
 function formatCountdown(ms) {
   const totalSec = Math.max(0, Math.floor(Number(ms || 0) / 1000));
   const mins = Math.floor(totalSec / 60);
@@ -96,8 +103,18 @@ export default function WorldInspectorPanel({
     entity.mobType ||
     entity.id;
 
+  const killedCount = entity.progress?.killed ?? 0;
+  const stageObjective =
+    STAGE_OBJECTIVES[Number(entity.growthStage)] ??
+    entity.progress?.objective ??
+    25;
+  const clearPercent = Math.min(
+    100,
+    Math.round((killedCount / Math.max(1, stageObjective)) * 100)
+  );
+
   return (
-    <div className="border-2 border-border-strong bg-surface/95 p-4 font-mono text-xs shadow-lg backdrop-blur-xs tabular-nums">
+    <div className="rounded-none border-2 border-border-strong bg-surface/95 p-4 font-mono text-xs shadow-lg backdrop-blur-xs tabular-nums">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 border-b border-border-strong pb-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -129,7 +146,7 @@ export default function WorldInspectorPanel({
           <button
             type="button"
             onClick={onClose}
-            className="border border-border-strong bg-canvas px-2 py-0.5 text-[10px] font-bold hover:bg-subheader"
+            className="rounded-none border border-border-strong bg-canvas px-2 py-0.5 text-[10px] font-bold transition-colors duration-150 hover:bg-subheader"
           >
             [X]
           </button>
@@ -148,7 +165,7 @@ export default function WorldInspectorPanel({
         </div>
 
         {coords ? (
-          <div className="border border-border-strong bg-canvas p-2.5">
+          <div className="rounded-none border border-border-strong bg-canvas p-2.5">
             <div className="text-[10px] text-ink-secondary">
               {lang === 'vi' ? 'TỌA ĐỘ THẾ GIỚI' : 'COORDINATES'} ({selfWorld})
             </div>
@@ -159,14 +176,14 @@ export default function WorldInspectorPanel({
               <button
                 type="button"
                 onClick={() => handleCopyCoords(coords)}
-                className="border border-border-strong bg-surface px-2 py-0.5 text-[10px] font-bold hover:bg-subheader"
+                className="rounded-none border border-border-strong bg-surface px-2 py-0.5 text-[10px] font-bold transition-colors duration-150 hover:bg-subheader"
               >
                 {copied ? '[COPIED]' : '[COPY]'}
               </button>
             </div>
           </div>
         ) : (
-          <div className="border border-border-subtle bg-canvas p-2.5 text-[11px] text-ink-secondary">
+          <div className="rounded-none border border-border-subtle bg-canvas p-2.5 text-[11px] text-ink-secondary">
             {lang === 'vi'
               ? 'Tọa độ được ẩn theo quyền riêng tư Waystone.'
               : 'Coordinates restricted by Waystone privacy settings.'}
@@ -197,7 +214,7 @@ export default function WorldInspectorPanel({
               </strong>
             </div>
             {entity.state === 'DEAD_ZONE' ? (
-              <div className="border border-border-strong bg-canvas p-2 text-[11px] text-ink-secondary">
+              <div className="rounded-none border border-border-strong bg-canvas p-2 text-[11px] text-ink-secondary">
                 {lang === 'vi' ? 'Tan biến hoàn toàn sau:' : 'Despawns in:'}{' '}
                 <strong className="text-ink-primary">
                   {formatCountdown(entity.deadRemainingMs)}
@@ -210,22 +227,13 @@ export default function WorldInspectorPanel({
                     {lang === 'vi' ? 'Tiến độ tiêu diệt:' : 'Clear Progress:'}
                   </span>
                   <strong>
-                    {entity.progress?.killed ?? 0} / {entity.progress?.objective ?? 100}
+                    {killedCount} / {stageObjective}
                   </strong>
                 </div>
-                <div className="h-2.5 w-full border border-border-strong bg-canvas">
+                <div className="h-2.5 w-full rounded-none border border-border-strong bg-canvas">
                   <div
-                    className="h-full bg-accent-crimson"
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round(
-                          ((entity.progress?.killed ?? 0) /
-                            Math.max(1, entity.progress?.objective ?? 100)) *
-                            100
-                        )
-                      )}%`,
-                    }}
+                    className="h-full bg-accent-crimson transition-[width] duration-300"
+                    style={{ width: `${clearPercent}%` }}
                   />
                 </div>
               </div>
