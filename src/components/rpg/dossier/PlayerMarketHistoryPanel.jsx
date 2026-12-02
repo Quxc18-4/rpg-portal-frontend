@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { formatDateTime } from '../../../utils/date.util';
 import ChestGrid from '../ChestGrid';
 import CurrencyDisplay from '../CurrencyDisplay';
@@ -9,8 +10,12 @@ import StatusTag from '../../ui/StatusTag';
 const DEFAULT_PAGE_SIZE = 10;
 
 function getTradeTotalCopper(trade) {
-  const offered = Number(trade?.perspective?.offered?.currency?.raw ?? trade?.perspective?.offered?.currency ?? 0);
-  const received = Number(trade?.perspective?.received?.currency?.raw ?? trade?.perspective?.received?.currency ?? 0);
+  const offered = Number(
+    trade?.perspective?.offered?.currency?.raw ?? trade?.perspective?.offered?.currency ?? 0
+  );
+  const received = Number(
+    trade?.perspective?.received?.currency?.raw ?? trade?.perspective?.received?.currency ?? 0
+  );
   return offered + received;
 }
 
@@ -38,6 +43,21 @@ export default function PlayerMarketHistoryPanel({
   const [localAuctionSort, setLocalAuctionSort] = useState('newest');
   const [localAuctionPage, setLocalAuctionPage] = useState(1);
 
+  useEffect(() => {
+    if (!selectedTradeModal) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSelectedTradeModal(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedTradeModal]);
+
   const isServerTrade = Boolean(onTradeQueryChange && tradeQuery);
   const isServerAuction = Boolean(onAuctionQueryChange && auctionQuery);
 
@@ -61,7 +81,7 @@ export default function PlayerMarketHistoryPanel({
       return `${partner} ${itemNames}`.toLowerCase().includes(kw);
     });
 
-    const sorted = [...filtered].sort((a, b) => {
+    return [...filtered].sort((a, b) => {
       if (localTradeSort === 'oldest') {
         return Date.parse(a.tradedAt || a.createdAt || 0) - Date.parse(b.tradedAt || b.createdAt || 0);
       }
@@ -73,8 +93,6 @@ export default function PlayerMarketHistoryPanel({
       }
       return Date.parse(b.tradedAt || b.createdAt || 0) - Date.parse(a.tradedAt || a.createdAt || 0);
     });
-
-    return sorted;
   }, [isServerTrade, tradesList, localTradeSearch, localTradeSort]);
 
   const tradeTotalItems = isServerTrade
@@ -218,8 +236,9 @@ export default function PlayerMarketHistoryPanel({
         <div className="flex items-center gap-2.5 font-mono text-xs">
           <ItemSlotCell item={row.item} size="sm" />
           <div>
-            <div className="font-bold text-ink-primary">
-              {row.item?.displayName || row.item?.type || 'ITEM'} x{row.item?.amount ?? 1}
+            <div className="font-sans text-xs font-bold text-ink-primary">
+              {row.item?.displayName || row.item?.type || 'ITEM'}{' '}
+              <span className="font-mono text-amber-400">x{row.item?.amount ?? 1}</span>
             </div>
             <div className="text-[10px] text-ink-secondary">
               {formatDateTime(row.soldAt || row.listedAt, lang)}
@@ -254,7 +273,7 @@ export default function PlayerMarketHistoryPanel({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="animate-fade-slide-up space-y-6">
       {error && (
         <div className="border border-accent-crimson bg-surface p-3 font-mono text-xs font-bold text-accent-crimson">
           [MARKET FETCH ERROR // {error?.message || 'REQUEST_FAILED'}]
@@ -479,61 +498,64 @@ export default function PlayerMarketHistoryPanel({
         </div>
       </div>
 
-      {/* Modal soi rương giao dịch */}
-      {selectedTradeModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4"
-          onClick={() => setSelectedTradeModal(null)}
-        >
+      {/* Modal soi rương giao dịch qua Portal */}
+      {selectedTradeModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="max-h-[90vh] w-full max-w-6xl overflow-y-auto border-2 border-border-strong bg-surface p-3.5 font-mono text-xs sm:p-5"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
+            onClick={() => setSelectedTradeModal(null)}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-border-strong pb-3">
-              <div className="truncate font-bold uppercase text-ink-primary">
-                [TRADE CHESTS // #{selectedTradeModal.id}]
+            <div
+              className="animate-fade-slide-up max-h-[90vh] w-full max-w-6xl overflow-y-auto border-2 border-border-strong bg-surface p-3.5 font-mono text-xs sm:p-5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-border-strong pb-3">
+                <div className="truncate font-bold uppercase text-ink-primary">
+                  [TRADE CHESTS // #{selectedTradeModal.id}]
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTradeModal(null)}
+                  className="shrink-0 border border-border-strong bg-canvas px-2.5 py-1 font-bold hover:bg-subheader"
+                >
+                  [X]
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedTradeModal(null)}
-                className="shrink-0 border border-border-strong bg-canvas px-2.5 py-1 font-bold hover:bg-subheader"
-              >
-                [X]
-              </button>
-            </div>
-            <div className="mt-4 grid gap-4 xl:grid-cols-2">
-              <div className="space-y-2 overflow-x-auto border border-border-strong bg-canvas p-3">
-                <div className="font-bold">
-                  [OFFERED] —{' '}
-                  <CurrencyDisplay
-                    currency={selectedTradeModal.perspective?.offered?.currency || 0}
-                    compact
+              <div className="mt-4 grid gap-4 xl:grid-cols-2">
+                <div className="space-y-2 overflow-x-auto border border-border-strong bg-canvas p-3">
+                  <div className="font-bold">
+                    [OFFERED] —{' '}
+                    <CurrencyDisplay
+                      currency={selectedTradeModal.perspective?.offered?.currency || 0}
+                      compact
+                    />
+                  </div>
+                  <ChestGrid
+                    items={selectedTradeModal.perspective?.offered?.items || []}
+                    totalSlots={18}
+                    mode="slot"
                   />
                 </div>
-                <ChestGrid
-                  items={selectedTradeModal.perspective?.offered?.items || []}
-                  totalSlots={18}
-                  mode="slot"
-                />
-              </div>
-              <div className="space-y-2 overflow-x-auto border border-border-strong bg-canvas p-3">
-                <div className="font-bold">
-                  [RECEIVED] —{' '}
-                  <CurrencyDisplay
-                    currency={selectedTradeModal.perspective?.received?.currency || 0}
-                    compact
+                <div className="space-y-2 overflow-x-auto border border-border-strong bg-canvas p-3">
+                  <div className="font-bold">
+                    [RECEIVED] —{' '}
+                    <CurrencyDisplay
+                      currency={selectedTradeModal.perspective?.received?.currency || 0}
+                      compact
+                    />
+                  </div>
+                  <ChestGrid
+                    items={selectedTradeModal.perspective?.received?.items || []}
+                    totalSlots={18}
+                    mode="slot"
                   />
                 </div>
-                <ChestGrid
-                  items={selectedTradeModal.perspective?.received?.items || []}
-                  totalSlots={18}
-                  mode="slot"
-                />
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

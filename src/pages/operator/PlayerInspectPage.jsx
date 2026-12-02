@@ -97,7 +97,7 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
     : [];
 
   return (
-    <div className="space-y-5">
+    <div className="animate-fade-slide-up space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border border-border-strong bg-surface p-4">
         <div>
@@ -113,13 +113,13 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
           <Link
             to="/operator"
-            className="border border-border-strong bg-canvas px-3 py-1.5 font-bold text-ink-primary hover:bg-subheader"
+            className="border border-border-strong bg-canvas px-3 py-1.5 font-bold text-ink-primary transition-colors hover:bg-subheader"
           >
             [{'< OVERVIEW'}]
           </Link>
           <Link
             to="/operator/economy"
-            className="border border-border-strong bg-canvas px-3 py-1.5 font-bold text-ink-primary hover:bg-subheader"
+            className="border border-border-strong bg-canvas px-3 py-1.5 font-bold text-ink-primary transition-colors hover:bg-subheader"
           >
             [{'ECONOMY AUDIT >'}]
           </Link>
@@ -142,11 +142,11 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="vd: Kuuhaku"
-          className="min-w-[240px] flex-1 border border-border-strong bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-primary"
+          className="min-w-[240px] flex-1 border border-border-strong bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-primary outline-none focus:border-amber-500"
         />
         <button
           type="submit"
-          className="border border-border-strong bg-ink-primary px-5 py-1.5 font-bold text-white hover:bg-accent-emerald"
+          className="border border-border-strong bg-ink-primary px-5 py-1.5 font-bold text-white transition-colors hover:bg-accent-emerald"
         >
           [{lang === 'vi' ? 'TRÍCH XUẤT HỒ SƠ' : 'LOAD DOSSIER'}]
         </button>
@@ -165,7 +165,7 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
       )}
 
       {targetUsername && inspectData && !inspectLoading && (
-        <div className="space-y-5">
+        <div className="animate-fade-slide-up space-y-5">
           {/* TẦNG 1: Hồ sơ nhân vật (7 cột) + Hàng đợi lệnh (5 cột) */}
           <div className="grid items-start gap-4 lg:grid-cols-12">
             <div className="lg:col-span-7">
@@ -183,7 +183,7 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
             </div>
           </div>
 
-          {/* TẦNG 2: Không gian soi dữ liệu toàn chiều rộng (100% width, hết bị ép ngang) */}
+          {/* TẦNG 2: Không gian soi dữ liệu toàn chiều rộng */}
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2 border border-border-strong bg-subheader p-2.5 font-mono text-xs">
               {[
@@ -201,7 +201,7 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
                   key={t.id}
                   type="button"
                   onClick={() => setDetailTab(t.id)}
-                  className={`border border-border-strong px-4 py-1.5 font-bold ${
+                  className={`border border-border-strong px-4 py-1.5 font-bold transition-colors duration-150 ${
                     detailTab === t.id
                       ? 'bg-ink-primary text-white'
                       : 'bg-surface text-ink-primary hover:bg-canvas'
@@ -212,44 +212,46 @@ function PlayerInspectWorkspace({ initialUsername, onSelectNewTarget, lang }) {
               ))}
             </div>
 
-            {detailTab === 'INVENTORY' && (
-              <PlayerInventoryViewer
-                key={`${targetUsername}-${activeSlot}`}
-                inventory={inspectData.inventory}
-                activeSlot={activeSlot}
-                onSearch={(q) => operatorApi.searchPlayerInventory(targetUsername, { q })}
-                lang={lang}
-              />
-            )}
+            <div className="min-h-[480px]">
+              {detailTab === 'INVENTORY' && (
+                <PlayerInventoryViewer
+                  key={`${targetUsername}-${activeSlot}`}
+                  inventory={inspectData.inventory}
+                  activeSlot={activeSlot}
+                  onSearch={(q) => operatorApi.searchPlayerInventory(targetUsername, { q })}
+                  lang={lang}
+                />
+              )}
 
-            {detailTab === 'WORLD' && (
-              <PlayerWorldAssetsPanel
-                jobsData={inspectData.jobs}
-                mountsData={inspectData.mounts}
-                cropsData={inspectData.crops}
-                waystonesData={inspectData.waystones}
-                questsList={questsList}
-                rewardsList={rewardsList}
-                extraLoading={extraWorldLoading}
-                lang={lang}
-              />
-            )}
+              {detailTab === 'WORLD' && (
+                <PlayerWorldAssetsPanel
+                  jobsData={inspectData.jobs}
+                  mountsData={inspectData.mounts}
+                  cropsData={inspectData.crops}
+                  waystonesData={inspectData.waystones}
+                  questsList={questsList}
+                  rewardsList={rewardsList}
+                  extraLoading={extraWorldLoading}
+                  lang={lang}
+                />
+              )}
 
-            {detailTab === 'HISTORY' && (
-              <PlayerMarketHistoryPanel
-                tradesList={marketData?.trades?.items || []}
-                tradePagination={marketData?.trades?.pagination || null}
-                tradeQuery={tradeQuery}
-                onTradeQueryChange={setTradeQuery}
-                activeAuctionsList={marketData?.auctions?.active?.items || []}
-                historyAuctionsList={marketData?.auctions?.history?.items || []}
-                auctionQuery={auctionQuery}
-                onAuctionQueryChange={setAuctionQuery}
-                loading={marketLoading}
-                error={marketError}
-                lang={lang}
-              />
-            )}
+              {detailTab === 'HISTORY' && (
+                <PlayerMarketHistoryPanel
+                  tradesList={marketData?.trades?.items || []}
+                  tradePagination={marketData?.trades?.pagination || null}
+                  tradeQuery={tradeQuery}
+                  onTradeQueryChange={setTradeQuery}
+                  activeAuctionsList={marketData?.auctions?.active?.items || []}
+                  historyAuctionsList={marketData?.auctions?.history?.items || []}
+                  auctionQuery={auctionQuery}
+                  onAuctionQueryChange={setAuctionQuery}
+                  loading={marketLoading}
+                  error={marketError}
+                  lang={lang}
+                />
+              )}
+            </div>
           </div>
         </div>
       )}

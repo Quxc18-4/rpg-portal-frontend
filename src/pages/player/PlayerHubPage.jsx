@@ -159,7 +159,7 @@ export default function PlayerHubPage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="animate-fade-slide-up space-y-4">
       <PlayerHeaderKpi
         profile={profile}
         playerIdentity={playerIdentity}
@@ -185,7 +185,7 @@ export default function PlayerHubPage() {
                   key={s.slot}
                   type="button"
                   onClick={() => setRequestedSlot(Number(s.slot))}
-                  className={`border border-border-strong px-2.5 py-1 font-semibold tabular-nums ${
+                  className={`border border-border-strong px-2.5 py-1 font-semibold tabular-nums transition-colors duration-150 ${
                     isSelected
                       ? 'bg-ink-primary text-white'
                       : 'bg-canvas text-ink-primary hover:bg-subheader'
@@ -211,7 +211,7 @@ export default function PlayerHubPage() {
               <div className="mt-1.5 border border-border-strong bg-surface p-0.5">
                 <div
                   style={{ width: `${charExpPercent}%` }}
-                  className="h-2 bg-accent-emerald"
+                  className="h-2 bg-accent-emerald transition-[width] duration-300"
                 />
               </div>
 
@@ -251,7 +251,7 @@ export default function PlayerHubPage() {
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`border border-border-strong px-3 py-1.5 font-bold ${
+            className={`border border-border-strong px-3 py-1.5 font-bold transition-colors duration-150 ${
               activeTab === tab.id
                 ? 'bg-ink-primary text-white'
                 : 'bg-surface text-ink-primary hover:bg-canvas'
@@ -262,13 +262,15 @@ export default function PlayerHubPage() {
         ))}
       </div>
 
-      {activeTab === 'INVENTORY' && (
-        <PlayerInventoryTab activeSlotNumber={activeSlotNumber} lang={lang} />
-      )}
-      {activeTab === 'MOUNTS' && <PlayerMountsTab lang={lang} />}
-      {activeTab === 'PROGRESSION' && <PlayerProgressionTab lang={lang} />}
-      {activeTab === 'WORLD_SOCIAL' && <PlayerWorldSocialTab lang={lang} />}
-      {activeTab === 'REWARDS_BETS' && <PlayerRewardsBetsTab lang={lang} />}
+      <div key={`${activeTab}-${activeSlotNumber}`} className="min-h-[440px]">
+        {activeTab === 'INVENTORY' && (
+          <PlayerInventoryTab activeSlotNumber={activeSlotNumber} lang={lang} />
+        )}
+        {activeTab === 'MOUNTS' && <PlayerMountsTab lang={lang} />}
+        {activeTab === 'PROGRESSION' && <PlayerProgressionTab lang={lang} />}
+        {activeTab === 'WORLD_SOCIAL' && <PlayerWorldSocialTab lang={lang} />}
+        {activeTab === 'REWARDS_BETS' && <PlayerRewardsBetsTab lang={lang} />}
+      </div>
     </div>
   );
 }

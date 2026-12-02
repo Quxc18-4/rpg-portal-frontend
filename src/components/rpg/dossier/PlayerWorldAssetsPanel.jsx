@@ -56,7 +56,7 @@ export default function PlayerWorldAssetsPanel({
   );
 
   return (
-    <div className="space-y-4 border border-border-strong bg-surface p-3.5 font-mono text-xs sm:p-4">
+    <div className="animate-fade-slide-up space-y-4 border border-border-strong bg-surface p-3.5 font-mono text-xs sm:p-4">
       {/* Hàng 1: Nghề nghiệp & Thú cưỡi chia 2 cột rộng */}
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="border border-border-subtle bg-canvas p-3">
@@ -116,7 +116,7 @@ export default function PlayerWorldAssetsPanel({
                         onClick={() =>
                           setOpenMountSaddles((prev) => ({ ...prev, [m.slot]: !prev[m.slot] }))
                         }
-                        className={`border px-2 py-0.5 text-[11px] font-bold ${
+                        className={`border px-2 py-0.5 text-[11px] font-bold transition-colors ${
                           isOpen
                             ? 'border-amber-500 bg-amber-500 text-[#141210]'
                             : 'border-border-strong bg-canvas text-ink-primary hover:bg-subheader'
@@ -131,15 +131,18 @@ export default function PlayerWorldAssetsPanel({
                           : '[OPEN SADDLE]'}
                       </button>
                     </div>
-                    {isOpen && (
-                      <div className="mt-2 overflow-x-auto border-t border-border-subtle pt-2">
-                        <ChestGrid
-                          items={saddleItems}
-                          totalSlots={inferredSaddleSlots}
-                          mode="slot"
-                        />
+
+                    <div className="guild-collapse" data-open={isOpen ? 'true' : 'false'}>
+                      <div className="guild-collapse-inner">
+                        <div className="mt-2 overflow-x-auto border-t border-border-subtle pt-2">
+                          <ChestGrid
+                            items={saddleItems}
+                            totalSlots={inferredSaddleSlots}
+                            mode="slot"
+                          />
+                        </div>
                       </div>
-                    )}
+                    </div>
                   </div>
                 );
               })}
@@ -211,9 +214,9 @@ export default function PlayerWorldAssetsPanel({
 
                     <div className="h-2 w-full border border-border-strong bg-canvas">
                       <div
-                        className={
-                          plot.isReady ? 'h-full bg-accent-emerald' : 'h-full bg-accent-amber'
-                        }
+                        className={`h-full transition-[width] duration-300 ${
+                          plot.isReady ? 'bg-accent-emerald' : 'bg-accent-amber'
+                        }`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>

@@ -100,7 +100,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="animate-fade-slide-up grid gap-4 lg:grid-cols-12 lg:items-start">
       {/* Cột trái: 3 Category Trang bị tách bạch + Item Inspector */}
       <div className="space-y-4 border border-border-strong bg-surface p-4 lg:col-span-5">
         {/* Category 1: Giáp Trụ */}
@@ -109,26 +109,36 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
             [01 // {lang === 'vi' ? 'GIÁP TRỤ ĐANG MẶC' : 'EQUIPPED ARMOR'}]
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {armorGroup.map((eq) => (
-              <div
-                key={eq.key}
-                className="flex items-center gap-2 border border-border-subtle bg-canvas p-2"
-              >
-                <ItemSlotCell
-                  item={eq.item}
-                  size="md"
-                  onClick={(it) => setInspectedItem(it)}
-                />
-                <div className="min-w-0">
-                  <div className="font-mono text-[10px] font-bold text-ink-secondary">
-                    {eq.label}
-                  </div>
-                  <div className="truncate text-xs font-semibold text-ink-primary">
-                    {eq.item?.displayName || eq.item?.type || '—'}
+            {armorGroup.map((eq) => {
+              const isSelected = eq.item && inspectedItem === eq.item;
+              return (
+                <div
+                  key={eq.key}
+                  onClick={() => eq.item && setInspectedItem(eq.item)}
+                  className={`flex items-center gap-2.5 border p-2 transition-colors ${
+                    eq.item
+                      ? isSelected
+                        ? 'cursor-pointer border-amber-500 bg-[#231D16]'
+                        : 'cursor-pointer border-border-subtle bg-canvas hover:border-amber-600/70'
+                      : 'border-border-subtle bg-canvas/60'
+                  }`}
+                >
+                  <ItemSlotCell
+                    item={eq.item}
+                    size="md"
+                    onClick={(it) => it && setInspectedItem(it)}
+                  />
+                  <div className="min-w-0">
+                    <div className="font-mono text-[10px] font-bold text-ink-secondary">
+                      {eq.label}
+                    </div>
+                    <div className="truncate text-xs font-semibold text-ink-primary">
+                      {eq.item?.displayName || eq.item?.type || '—'}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -137,11 +147,20 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
           <div className="border-b border-border-subtle pb-1.5 font-mono text-xs font-bold uppercase text-ink-primary">
             [02 // {lang === 'vi' ? 'TRANG BỊ TAY PHỤ' : 'OFF-HAND SLOT'}]
           </div>
-          <div className="flex items-center gap-2.5 border border-border-subtle bg-canvas p-2">
+          <div
+            onClick={() => offhandEntry.item && setInspectedItem(offhandEntry.item)}
+            className={`flex items-center gap-2.5 border p-2 transition-colors ${
+              offhandEntry.item
+                ? inspectedItem === offhandEntry.item
+                  ? 'cursor-pointer border-amber-500 bg-[#231D16]'
+                  : 'cursor-pointer border-border-subtle bg-canvas hover:border-amber-600/70'
+                : 'border-border-subtle bg-canvas/60'
+            }`}
+          >
             <ItemSlotCell
               item={offhandEntry.item}
               size="md"
-              onClick={(it) => setInspectedItem(it)}
+              onClick={(it) => it && setInspectedItem(it)}
             />
             <div className="min-w-0">
               <div className="font-mono text-[10px] font-bold text-ink-secondary">
@@ -160,56 +179,89 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
             [03 // {lang === 'vi' ? 'PHỤ KIỆN & TRANG SỨC (TRINKETS)' : 'TRINKET SLOTS'}]
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {trinketGroup.map((eq) => (
-              <div
-                key={eq.key}
-                className="flex items-center gap-2 border border-border-subtle bg-canvas p-2"
-              >
-                <ItemSlotCell
-                  item={eq.item}
-                  size="md"
-                  onClick={(it) => setInspectedItem(it)}
-                />
-                <div className="min-w-0">
-                  <div className="font-mono text-[10px] font-bold text-ink-secondary">
-                    {eq.label}
-                  </div>
-                  <div className="truncate text-xs font-semibold text-ink-primary">
-                    {eq.item?.displayName || eq.item?.type || '—'}
+            {trinketGroup.map((eq) => {
+              const isSelected = eq.item && inspectedItem === eq.item;
+              return (
+                <div
+                  key={eq.key}
+                  onClick={() => eq.item && setInspectedItem(eq.item)}
+                  className={`flex items-center gap-2.5 border p-2 transition-colors ${
+                    eq.item
+                      ? isSelected
+                        ? 'cursor-pointer border-amber-500 bg-[#231D16]'
+                        : 'cursor-pointer border-border-subtle bg-canvas hover:border-amber-600/70'
+                      : 'border-border-subtle bg-canvas/60'
+                  }`}
+                >
+                  <ItemSlotCell
+                    item={eq.item}
+                    size="md"
+                    onClick={(it) => it && setInspectedItem(it)}
+                  />
+                  <div className="min-w-0">
+                    <div className="font-mono text-[10px] font-bold text-ink-secondary">
+                      {eq.label}
+                    </div>
+                    <div className="truncate text-xs font-semibold text-ink-primary">
+                      {eq.item?.displayName || eq.item?.type || '—'}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
-        {/* Item Inspector */}
-        <div className="border-2 border-border-strong bg-canvas p-3">
-          <div className="flex items-center justify-between border-b border-border-subtle pb-1.5 font-mono text-xs font-bold">
-            <span>[ITEM INSPECTOR]</span>
+        {/* Item Inspector chuẩn Guild Armory */}
+        <div className="space-y-2 border-t border-border-subtle pt-3">
+          <div className="flex items-center justify-between font-mono text-xs">
+            <span className="font-bold uppercase text-amber-400">
+              [ITEM INSPECTOR // {lang === 'vi' ? 'SOI CHỈ SỐ' : 'RELIC LORE'}]
+            </span>
             {inspectedItem && (
               <button
                 type="button"
                 onClick={() => setInspectedItem(null)}
-                className="text-ink-secondary hover:text-ink-primary"
+                className="border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary hover:text-ink-primary"
               >
-                [X]
+                [CLEAR]
               </button>
             )}
           </div>
+
           {inspectedItem ? (
-            <div className="mt-2 border-2 border-mc-tooltip-border bg-mc-tooltip-bg p-2.5 font-mono text-xs text-white">
-              <div className="font-bold text-[#55FFFF]">
-                {inspectedItem.displayName || inspectedItem.type}
+            <div
+              key={`${inspectedItem.type}-${inspectedItem.displayName}-${inspectedItem.slot}`}
+              className="animate-fade-slide-up space-y-2 border border-amber-600/70 bg-canvas p-3.5 font-mono text-xs"
+            >
+              <div className="border-b border-border-subtle pb-2">
+                <div className="font-sans text-sm font-bold text-amber-200">
+                  {inspectedItem.displayName || inspectedItem.type}{' '}
+                  {(inspectedItem.amount ?? 1) > 1 ? `x${inspectedItem.amount}` : ''}
+                </div>
+                {inspectedItem.type && (
+                  <div className="mt-0.5 text-[10px] text-emerald-400">
+                    ID: {inspectedItem.type}
+                  </div>
+                )}
               </div>
-              <div className="mt-1 space-y-0.5 text-[11px] text-[#AAAAAA]">
-                {(inspectedItem.lore || []).map((line, i) => (
-                  <div key={i}>{line || '\u00A0'}</div>
-                ))}
+
+              <div className="max-h-64 space-y-1 overflow-y-auto text-[11px] leading-relaxed text-stone-300">
+                {Array.isArray(inspectedItem.lore) && inspectedItem.lore.length > 0 ? (
+                  inspectedItem.lore.map((line, i) =>
+                    !line || line.trim() === '' ? (
+                      <div key={i} className="h-1.5" />
+                    ) : (
+                      <div key={i}>{line}</div>
+                    )
+                  )
+                ) : (
+                  <div className="text-ink-secondary">[NO LORE METADATA]</div>
+                )}
               </div>
             </div>
           ) : (
-            <div className="mt-2 font-mono text-[11px] text-ink-secondary">
+            <div className="border border-border-subtle bg-canvas p-3.5 font-mono text-[11px] text-ink-secondary">
               {lang === 'vi'
                 ? 'Bấm vào bất kỳ ô trang bị hoặc vật phẩm nào để xem chỉ số chi tiết.'
                 : 'Click any item slot to inspect attributes and lore.'}
@@ -218,26 +270,28 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
         </div>
       </div>
 
-      {/* Cột phải: Túi đồ chính + Hotbar + EnderChest + Ba lô thu gọn */}
+      {/* Cột phải: Túi đồ chính + Hotbar + EnderChest + Ba lô thu gọn mượt */}
       <div className="space-y-4 border border-border-strong bg-surface p-4 lg:col-span-7">
         <div className="border-b border-border-subtle pb-2 font-mono text-xs font-bold uppercase text-ink-primary">
           [PLAYER STORAGE // {lang === 'vi' ? 'TÚI ĐỒ CÁ NHÂN' : 'INVENTORY & HOTBAR'}]
         </div>
 
-        <div className="space-y-2 overflow-x-auto">
+        <div className="space-y-3 overflow-x-auto">
           <ChestGrid
             title={lang === 'vi' ? 'TÚI ĐỒ CHÍNH (27 Ô)' : 'MAIN INVENTORY (27 SLOTS)'}
             items={vanillaInventory}
             slotIndices={MAIN_INVENTORY_SLOTS}
             mode="slot"
-            onSelectItem={(it) => setInspectedItem(it)}
+            selectedSlot={inspectedItem?.slot}
+            onSelectItem={(it) => it && setInspectedItem(it)}
           />
           <ChestGrid
             title={lang === 'vi' ? 'THANH PHÍM TẮT (9 Ô)' : 'HOTBAR (9 SLOTS)'}
             items={vanillaInventory}
             slotIndices={HOTBAR_SLOTS}
             mode="slot"
-            onSelectItem={(it) => setInspectedItem(it)}
+            selectedSlot={inspectedItem?.slot}
+            onSelectItem={(it) => it && setInspectedItem(it)}
           />
         </div>
 
@@ -248,7 +302,8 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
               items={enderChestItems}
               totalSlots={27}
               mode="slot"
-              onSelectItem={(it) => setInspectedItem(it)}
+              selectedSlot={inspectedItem?.slot}
+              onSelectItem={(it) => it && setInspectedItem(it)}
             />
           </div>
         )}
@@ -264,14 +319,14 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                 <button
                   type="button"
                   onClick={() => toggleAllBags(true)}
-                  className="border border-border-strong bg-canvas px-2 py-0.5 font-semibold hover:bg-subheader"
+                  className="border border-border-strong bg-canvas px-2 py-0.5 font-semibold transition-colors hover:border-amber-500 hover:bg-subheader"
                 >
                   {lang === 'vi' ? 'MỞ TẤT CẢ' : 'EXPAND ALL'}
                 </button>
                 <button
                   type="button"
                   onClick={() => toggleAllBags(false)}
-                  className="border border-border-strong bg-canvas px-2 py-0.5 font-semibold hover:bg-subheader"
+                  className="border border-border-strong bg-canvas px-2 py-0.5 font-semibold transition-colors hover:border-amber-500 hover:bg-subheader"
                 >
                   {lang === 'vi' ? 'THU GỌN' : 'COLLAPSE ALL'}
                 </button>
@@ -289,7 +344,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                     <button
                       type="button"
                       onClick={() => toggleBag(bag.bagUuid)}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs hover:bg-subheader"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-subheader"
                     >
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-accent-emerald">
@@ -305,16 +360,19 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                       </span>
                     </button>
 
-                    {opened && (
-                      <div className="overflow-x-auto border-t border-border-subtle bg-surface p-2">
-                        <ChestGrid
-                          items={bag.items || []}
-                          totalSlots={cap}
-                          mode="slot"
-                          onSelectItem={(it) => setInspectedItem(it)}
-                        />
+                    <div className="guild-collapse" data-open={opened ? 'true' : 'false'}>
+                      <div className="guild-collapse-inner">
+                        <div className="overflow-x-auto border-t border-border-subtle bg-surface p-2.5">
+                          <ChestGrid
+                            items={bag.items || []}
+                            totalSlots={cap}
+                            mode="slot"
+                            selectedSlot={inspectedItem?.slot}
+                            onSelectItem={(it) => it && setInspectedItem(it)}
+                          />
+                        </div>
                       </div>
-                    )}
+                    </div>
                   </div>
                 );
               })}

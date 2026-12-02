@@ -42,24 +42,24 @@ export default function ChestGrid({
   })();
 
   return (
-    <div className="inline-block max-w-full border-2 border-border-strong bg-[#C6C6C6] p-1.5 sm:p-2.5">
+    <div className="inline-block max-w-full border border-[#3A322A] bg-[#141210] p-2.5 sm:p-3">
       {title && (
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] font-bold text-mc-slot-dark sm:mb-2 sm:text-xs">
-          <span className="truncate">{title}</span>
-          <span className="shrink-0 tabular-nums">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#2A241E] pb-1.5 font-mono text-[11px] font-bold text-stone-300">
+          <span className="truncate uppercase text-amber-100">{title}</span>
+          <span className="shrink-0 text-stone-400 tabular-nums">
             [{items.length}/{effectiveTotal} {lang === 'vi' ? 'Ô' : 'SLOTS'}]
           </span>
         </div>
       )}
 
       <div className="overflow-x-auto">
-        <div className="grid w-max grid-cols-9 gap-0.5">
+        <div className="grid w-max grid-cols-9 gap-1">
           {slots.map(({ index, item }) => (
             <ItemSlotCell
               key={index}
               item={item}
               size="responsive"
-              slotIndex={showEmptyIndices ? index : index}
+              slotIndex={index}
               showSlotIndex={showEmptyIndices}
               selected={item !== null && selectedSlot === index}
               onClick={onSelectItem}
