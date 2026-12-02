@@ -59,8 +59,8 @@ export default function WorldDensTab({
       key: 'mobType',
       header: lang === 'vi' ? 'Ổ QUÁI / RÃNH NỨT' : 'DEN / RIFT',
       render: (row) => (
-        <div className="space-y-0.5 font-mono text-xs">
-          <div className="flex items-center gap-1.5">
+        <div className="space-y-1 font-mono text-xs">
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
             <StatusTag
               label={row.isRift ? 'RIFT (CAVE)' : 'DEN (SURFACE)'}
               variant={row.isRift ? 'crimson' : 'amber'}
@@ -77,9 +77,10 @@ export default function WorldDensTab({
     },
     {
       key: 'state',
+      width: '190px',
       header: lang === 'vi' ? 'TRẠNG THÁI // HẾT HẠN' : 'STATE // EXPIRES',
       render: (row) => (
-        <div className="space-y-0.5 font-mono text-xs tabular-nums">
+        <div className="space-y-1 font-mono text-xs tabular-nums whitespace-nowrap">
           <StatusTag
             label={row.state}
             variant={row.state === 'ACTIVE' ? 'crimson' : 'neutral'}
@@ -92,9 +93,10 @@ export default function WorldDensTab({
     },
     {
       key: 'coords',
-      header: lang === 'vi' ? 'TỌA ĐỘ // THÀNH CHÍNH GẦN NHẤT' : 'COORDINATES // NEAREST TOWN',
+      width: '230px',
+      header: lang === 'vi' ? 'TỌA ĐỘ // THÀNH CHÍNH' : 'COORDINATES // NEAREST TOWN',
       render: (row) => (
-        <div className="font-mono text-xs tabular-nums">
+        <div className="space-y-1 font-mono text-xs tabular-nums whitespace-nowrap">
           <div className="font-bold text-ink-primary">
             {Math.round(row.coordinates.x)}, {Math.round(row.coordinates.y)},{' '}
             {Math.round(row.coordinates.z)}
@@ -108,12 +110,14 @@ export default function WorldDensTab({
     {
       key: 'action',
       align: 'right',
+      width: '105px',
+      cellClassName: 'whitespace-nowrap',
       header: 'RADAR',
       render: (row) => (
         <button
           type="button"
           onClick={() => onLocateOnMap(row, 'DEN')}
-          className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold transition-colors duration-150 hover:bg-ink-primary hover:text-white"
+          className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold whitespace-nowrap transition-colors duration-150 hover:bg-ink-primary hover:text-white"
         >
           [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
         </button>
@@ -165,12 +169,17 @@ export default function WorldDensTab({
         lang={lang}
       />
 
-      <DataTable
-        columns={columns}
-        rows={paginatedRows}
-        rowKey={(row, idx) => row.id || idx}
-        loading={loading}
-      />
+      <div
+        key={`${q}|${selectedTown}|${sortMode}|${safePage}`}
+        className="animate-fade-slide-up"
+      >
+        <DataTable
+          columns={columns}
+          rows={paginatedRows}
+          rowKey={(row, idx) => row.id || idx}
+          loading={loading}
+        />
+      </div>
     </div>
   );
 }

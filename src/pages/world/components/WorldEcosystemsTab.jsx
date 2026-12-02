@@ -6,6 +6,106 @@ import WorldTableToolbar from './WorldTableToolbar';
 
 const PAGE_SIZE = 9;
 
+// Mốc sức chứa tối đa trích xuất trực tiếp từ All_camp.yml (key viết thường để khớp MongoDB)
+const SPECIES_MAX_POPULATION = {
+  // goblin_camp
+  goblin: 2000,
+  goblin_shaman: 1000,
+  goblin_rider: 1000,
+  hobgoblin_vanguard: 1000,
+  // slime_swamp
+  smolslime: 3000,
+  slime_gai: 1500,
+  slime_nuoc: 1500,
+  // rock_slime_cave
+  slime_da: 1500,
+  slime_crystal: 100,
+  // poison_slime_swamp
+  slime_doc_nho: 1500,
+  slime_doc: 1500,
+  slime_doc_biendi: 1000,
+  // heat_slime_pool
+  slime_lua: 1500,
+  // spider_nest
+  nhencon: 2000,
+  nhentho: 1500,
+  nhengiapthep: 1000,
+  nhentobac: 1200,
+  nhentusat: 1200,
+  // bandit_hideout
+  daotac: 1500,
+  sontacchienbinh: 1000,
+  sontaccungthu: 1000,
+  // undead_graveyard
+  heonhiembenh: 2000,
+  xacsong: 1500,
+  // wolf_den
+  soihoang: 2000,
+  soicathoangmac: 1000,
+  // spirit_ruins
+  phapsubanggia: 2000,
+  // desert_oasis
+  rancat: 2000,
+  bocapsamac: 2000,
+};
+
+function parseSpeciesAbundance(eco, speciesId, rawValue) {
+  const isObj = rawValue && typeof rawValue === 'object';
+  const current = Math.max(
+    0,
+    Number(isObj ? rawValue.current ?? rawValue.count ?? rawValue.value : rawValue) || 0
+  );
+
+  const normalizedKey = String(speciesId || '').trim().toLowerCase();
+  const configMax = SPECIES_MAX_POPULATION[normalizedKey] || 0;
+
+  const explicitMax = Number(
+    (isObj ? rawValue.max ?? rawValue.capacity ?? rawValue.initial : 0) ||
+      eco.maxPopulations?.[speciesId] ||
+      eco.maxPopulations?.[normalizedKey] ||
+      configMax ||
+      0
+  );
+
+  const resolvedMax = explicitMax > 0 ? explicitMax : Math.max(current, 1);
+  const rawPct = (current / resolvedMax) * 100;
+  const pct =
+    current <= 0
+      ? 0
+      : Math.max(0.1, Math.min(100, Math.round(rawPct * 10) / 10));
+
+  return { current, max: resolvedMax, pct };
+}
+
+function getAbundanceTier(pct, lang) {
+  if (pct <= 0) {
+    return {
+      label: lang === 'vi' ? 'TUYỆT CHỦNG' : 'EXTINCT',
+      textClass: 'text-accent-crimson',
+      barClass: 'bg-accent-crimson',
+    };
+  }
+  if (pct < 35) {
+    return {
+      label: lang === 'vi' ? 'SUY GIẢM' : 'SCARCE',
+      textClass: 'text-accent-amber',
+      barClass: 'bg-accent-amber',
+    };
+  }
+  if (pct < 70) {
+    return {
+      label: lang === 'vi' ? 'ỔN ĐỊNH' : 'STABLE',
+      textClass: 'text-ink-primary',
+      barClass: 'bg-accent-emerald',
+    };
+  }
+  return {
+    label: lang === 'vi' ? 'DỒI DÀO' : 'ABUNDANT',
+    textClass: 'text-accent-emerald',
+    barClass: 'bg-accent-emerald',
+  };
+}
+
 export default function WorldEcosystemsTab({
   ecosystems = [],
   loading = false,
@@ -15,16 +115,35 @@ export default function WorldEcosystemsTab({
   const [sortMode, setSortMode] = useState('EXTINCT_FIRST');
   const [page, setPage] = useState(1);
 
-  const enriched = ecosystems.map((eco) => ({
-    ...eco,
-    localizedFamily: getFamilyLocalizedName(eco.familyId || eco.id, lang),
-  }));
+  const enriched = ecosystems.map((eco) => {
+    const speciesEntries = Object.entries(eco.populations || {});
+    const parsedSpecies = speciesEntries.map(([speciesId, rawVal]) => ({
+      speciesId,
+      ...parseSpeciesAbundance(eco, speciesId, rawVal),
+    }));
+
+    const totalCurrent = parsedSpecies.reduce((sum, s) => sum + s.current, 0);
+    const totalMax = parsedSpecies.reduce((sum, s) => sum + s.max, 0);
+
+    const familyPct = eco.isExtinct
+      ? 0
+      : totalMax > 0
+      ? Math.max(0, Math.min(100, Math.round((totalCurrent / totalMax) * 1000) / 10))
+      : 100;
+
+    return {
+      ...eco,
+      localizedFamily: getFamilyLocalizedName(eco.familyId || eco.id || eco._id, lang),
+      parsedSpecies,
+      familyPct,
+    };
+  });
 
   const q = searchQuery.trim().toLowerCase();
   const filtered = enriched.filter((eco) => {
     if (!q) return true;
-    const speciesText = Object.keys(eco.populations || {})
-      .map((sp) => getMobLocalizedName(sp, lang))
+    const speciesText = eco.parsedSpecies
+      .map((sp) => getMobLocalizedName(sp.speciesId, lang))
       .join(' ');
     return `${eco.localizedFamily} ${speciesText}`.toLowerCase().includes(q);
   });
@@ -32,21 +151,22 @@ export default function WorldEcosystemsTab({
   const sorted = [...filtered].sort((a, b) => {
     if (sortMode === 'EXTINCT_FIRST') {
       if (a.isExtinct !== b.isExtinct) return a.isExtinct ? -1 : 1;
-      return Number(a.totalPopulation || 0) - Number(b.totalPopulation || 0);
+      return a.familyPct - b.familyPct;
     }
     if (sortMode === 'POP_ASC') {
-      return Number(a.totalPopulation || 0) - Number(b.totalPopulation || 0);
+      return a.familyPct - b.familyPct;
     }
-    return Number(b.totalPopulation || 0) - Number(a.totalPopulation || 0);
+    return b.familyPct - a.familyPct;
   });
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paginatedRows = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const transitionKey = `${q}|${sortMode}|${safePage}`;
 
   if (loading) {
     return (
-      <div className="rounded-none border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
+      <div className="flex min-h-[420px] items-center justify-center rounded-none border border-border-strong bg-surface p-6 font-mono text-xs text-ink-secondary">
         [LOADING MONSTER ECOSYSTEMS...]
       </div>
     );
@@ -71,15 +191,15 @@ export default function WorldEcosystemsTab({
         sortOptions={[
           {
             value: 'EXTINCT_FIRST',
-            label: lang === 'vi' ? 'ƯU TIÊN: TUYỆT CHỦNG / SẮP CẠN' : 'SORT: EXTINCT / LOWEST',
+            label: lang === 'vi' ? 'ƯU TIÊN: TUYỆT CHỦNG / SUY GIẢM' : 'SORT: EXTINCT / SCARCE',
           },
           {
             value: 'POP_ASC',
-            label: lang === 'vi' ? 'QUÂN SỐ: THẤP -> CAO' : 'POPULATION: LOW -> HIGH',
+            label: lang === 'vi' ? 'ĐỘ DỒI DÀO: THẤP -> CAO' : 'ABUNDANCE: LOW -> HIGH',
           },
           {
             value: 'POP_DESC',
-            label: lang === 'vi' ? 'QUÂN SỐ: CAO -> THẤP' : 'POPULATION: HIGH -> LOW',
+            label: lang === 'vi' ? 'ĐỘ DỒI DÀO: CAO -> THẤP' : 'ABUNDANCE: HIGH -> LOW',
           },
         ]}
         currentPage={safePage}
@@ -90,18 +210,28 @@ export default function WorldEcosystemsTab({
       />
 
       {paginatedRows.length === 0 ? (
-        <div className="rounded-none border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
-          [NO ECOSYSTEM RECORDS]
+        <div
+          key={`empty-${transitionKey}`}
+          className="animate-fade-slide-up flex min-h-[420px] items-center justify-center rounded-none border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary"
+        >
+          [{lang === 'vi' ? 'KHÔNG CÓ DỮ LIỆU HỆ SINH THÁI PHÙ HỢP' : 'NO ECOSYSTEM RECORDS'}]
         </div>
       ) : (
-        <div className="animate-fade-slide-up grid gap-4 font-mono text-xs tabular-nums md:grid-cols-2 lg:grid-cols-3">
-          {paginatedRows.map((eco) => {
-            const speciesEntries = Object.entries(eco.populations || {});
-            const totalPop = Math.max(0, Number(eco.totalPopulation || 0));
+        <div
+          key={transitionKey}
+          className="animate-fade-slide-up grid gap-4 font-mono text-xs tabular-nums md:grid-cols-2 lg:grid-cols-3"
+        >
+          {paginatedRows.map((eco, cardIdx) => {
+            const familyTier = getAbundanceTier(eco.familyPct, lang);
+
             return (
               <div
-                key={eco.id}
-                className={`flex flex-col justify-between rounded-none border-2 bg-surface p-4 transition-colors duration-150 ${
+                key={eco.id || eco._id}
+                style={{
+                  animationDelay: `${Math.min(cardIdx * 35, 240)}ms`,
+                  animationFillMode: 'both',
+                }}
+                className={`animate-fade-slide-up flex flex-col justify-between rounded-none border-2 bg-surface p-4 transition-colors duration-150 ${
                   eco.isExtinct
                     ? 'border-accent-crimson'
                     : 'border-border-strong hover:border-accent-emerald'
@@ -122,7 +252,7 @@ export default function WorldEcosystemsTab({
                     <div className="rounded-none border border-accent-crimson bg-canvas p-2.5 text-[11px] text-accent-crimson">
                       <strong>[CẢNH BÁO BOSS THẾ GIỚI]:</strong>{' '}
                       {lang === 'vi'
-                        ? 'Họ quái đã bị săn cạn, kích hoạt Boss Thế Giới! Quân số đặt lại sau khi hạ Boss.'
+                        ? 'Họ quái đã bị săn cạn, kích hoạt Boss Thế Giới! Quần thể phục hồi sau khi hạ Boss.'
                         : 'Family hunted to extinction, triggering World Boss! Resets once Boss is slain.'}
                       {eco.extinctSince > 0 && (
                         <div className="mt-1 text-[10px] text-ink-secondary">
@@ -134,34 +264,30 @@ export default function WorldEcosystemsTab({
                   )}
 
                   <div className="space-y-2">
-                    {speciesEntries.map(([speciesId, count]) => {
-                      const numCount = Math.max(0, Number(count || 0));
-                      const sharePct =
-                        totalPop > 0 ? Math.min(100, Math.round((numCount / totalPop) * 100)) : 0;
-
+                    {eco.parsedSpecies.map(({ speciesId, pct }) => {
+                      const tier = getAbundanceTier(pct, lang);
                       return (
                         <div
                           key={speciesId}
                           className="space-y-1 border-b border-border-subtle/60 pb-1.5 last:border-b-0"
                         >
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="text-ink-primary">
                               {getMobLocalizedName(speciesId, lang)}
                             </span>
-                            <strong
-                              className={
-                                numCount <= 0 ? 'text-accent-crimson' : 'text-ink-primary'
-                              }
-                            >
-                              {numCount.toLocaleString('vi-VN')}
-                            </strong>
+                            <div className="flex items-center gap-1.5 whitespace-nowrap">
+                              <span className={`text-[10px] font-bold ${tier.textClass}`}>
+                                [{tier.label}]
+                              </span>
+                              <strong className={tier.textClass}>
+                                {pct % 1 === 0 ? `${pct}%` : `${pct.toFixed(1)}%`}
+                              </strong>
+                            </div>
                           </div>
-                          <div className="h-1 w-full rounded-none bg-canvas">
+                          <div className="h-1.5 w-full rounded-none bg-canvas">
                             <div
-                              className={`h-full transition-[width] duration-300 ${
-                                numCount <= 0 ? 'bg-accent-crimson' : 'bg-accent-emerald'
-                              }`}
-                              style={{ width: `${sharePct}%` }}
+                              className={`h-full transition-[width] duration-300 ${tier.barClass}`}
+                              style={{ width: `${Math.min(100, pct)}%` }}
                             />
                           </div>
                         </div>
@@ -172,12 +298,11 @@ export default function WorldEcosystemsTab({
 
                 <div className="mt-3 flex items-center justify-between border-t border-border-strong pt-2 font-bold">
                   <span className="text-ink-secondary">
-                    {lang === 'vi' ? 'TỔNG QUÂN SỐ:' : 'TOTAL POPULATION:'}
+                    {lang === 'vi' ? 'ĐỘ DỒI DÀO HỌ QUÁI:' : 'FAMILY ABUNDANCE:'}
                   </span>
-                  <span
-                    className={eco.isExtinct ? 'text-accent-crimson' : 'text-accent-emerald'}
-                  >
-                    {totalPop.toLocaleString('vi-VN')}
+                  <span className={familyTier.textClass}>
+                    [{familyTier.label}]{' '}
+                    {eco.familyPct % 1 === 0 ? `${eco.familyPct}%` : `${eco.familyPct.toFixed(1)}%`}
                   </span>
                 </div>
               </div>

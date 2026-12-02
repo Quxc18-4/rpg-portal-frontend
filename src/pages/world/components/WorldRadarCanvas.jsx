@@ -225,8 +225,8 @@ export default function WorldRadarCanvas({
     const updateSize = (rectWidth) => {
       const w = Math.max(360, Math.floor(rectWidth));
       const h = isFullscreen
-        ? Math.max(520, window.innerHeight - 135)
-        : Math.max(600, Math.min(820, Math.floor(window.innerHeight * 0.7)));
+        ? Math.max(480, window.innerHeight - 135)
+        : Math.max(440, Math.min(760, window.innerHeight - 165));
       setCanvasSize({ width: w, height: h });
     };
 

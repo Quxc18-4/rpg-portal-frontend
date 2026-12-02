@@ -19,16 +19,28 @@ export default function WorldTableToolbar({
       {/* Thanh lọc & sắp xếp */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-border-strong bg-subheader px-3 py-2 font-mono text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={
-              searchPlaceholder ||
-              (lang === 'vi' ? 'Tìm theo tên, cấp độ, tọa độ...' : 'Search name, level, coords...')
-            }
-            className="w-56 rounded-none border border-border-strong bg-surface px-2.5 py-1 text-xs text-ink-primary outline-none transition-colors duration-150 placeholder:text-ink-secondary focus:border-accent-emerald"
-          />
+          <div className="flex items-center">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder={
+                searchPlaceholder ||
+                (lang === 'vi' ? 'Tìm theo tên, cấp độ, tọa độ...' : 'Search name, level, coords...')
+              }
+              className="w-56 rounded-none border border-border-strong bg-surface px-2.5 py-1 text-xs text-ink-primary outline-none transition-colors duration-150 placeholder:text-ink-secondary focus:border-accent-emerald"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                title={lang === 'vi' ? 'Xóa từ khóa' : 'Clear search'}
+                className="cursor-pointer rounded-none border-y border-r border-border-strong bg-canvas px-2 py-1 text-[11px] font-bold text-ink-secondary transition-colors duration-150 hover:bg-ink-primary hover:text-white"
+              >
+                [X]
+              </button>
+            )}
+          </div>
 
           {townOptions.length > 1 && onTownChange && (
             <select

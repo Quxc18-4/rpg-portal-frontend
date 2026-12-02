@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { worldApi } from '../../api/services/world.api';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -33,6 +33,9 @@ export default function WorldAtlasPage() {
   const [selectedEntity, setSelectedEntity] = useState(null);
   const [focusTarget, setFocusTarget] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const radarSectionRef = useRef(null);
+  const tableSectionRef = useRef(null);
 
   useEffect(() => {
     if (!isFullscreen) return undefined;
@@ -84,7 +87,6 @@ export default function WorldAtlasPage() {
   const isVipIntelUnlocked = Boolean(zonesData?.isVipIntelUnlocked);
   const hiddenLowStageCount = Number(zonesData?.hiddenLowStageCount || 0);
 
-  // Chuẩn hóa tên Việt/Anh theo All_camp.yml + tính thành chính (!isOutpost) gần nhất
   const enrichedZones = rawZones.map((z) => ({
     ...z,
     localizedName: getZoneLocalizedName(z.configId, z.growthStage, lang),
@@ -134,6 +136,17 @@ export default function WorldAtlasPage() {
     return matchesLayer(ws.coordinates.layer);
   });
 
+  // Cuộn mép trên khung Bảng dữ liệu chạm sát đỉnh màn hình để khuất hoàn toàn Radar Map
+  const handleSelectSubTab = (tabKey) => {
+    setActiveTab(tabKey);
+    requestAnimationFrame(() => {
+      if (!tableSectionRef.current) return;
+      const rect = tableSectionRef.current.getBoundingClientRect();
+      const targetScrollY = Math.max(0, window.scrollY + rect.top);
+      window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
+    });
+  };
+
   const allTerritoriesForInspector = [
     ...filteredSafezones.map((s) => ({ ...s, kind: 'SAFEZONE' })),
     ...filteredWaystones.map((w) => ({ ...w, kind: 'WAYSTONE' })),
@@ -141,6 +154,7 @@ export default function WorldAtlasPage() {
     ...filteredZones.map((z) => ({ ...z, kind: 'ZONE' })),
   ];
 
+  // Cuộn vừa khít khung Radar Map vào trọn 1 màn hình khi bấm [BẢN ĐỒ]
   const handleLocateOnMap = (entity, kind) => {
     const coords = entity.coordinates;
     const targetWorld = entity.world || coords?.world;
@@ -152,7 +166,15 @@ export default function WorldAtlasPage() {
     if (coords) {
       setFocusTarget({ x: coords.x, z: coords.z, ts: Date.now() });
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(() => {
+      if (!radarSectionRef.current) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const rect = radarSectionRef.current.getBoundingClientRect();
+      const targetScrollY = Math.max(0, window.scrollY + rect.top - 12);
+      window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
+    });
   };
 
   const handleSyncAll = () => {
@@ -251,8 +273,9 @@ export default function WorldAtlasPage() {
         </div>
       )}
 
-      {/* Khối Bản đồ Radar */}
+      {/* Khối 1: Bản đồ Radar gọn trong 1 màn hình */}
       <div
+        ref={radarSectionRef}
         className={
           isFullscreen ? 'fixed inset-0 z-50 flex flex-col bg-canvas p-3' : 'space-y-2'
         }
@@ -331,95 +354,99 @@ export default function WorldAtlasPage() {
         </div>
       </div>
 
-      {/* Thanh chuyển Tab */}
-      <div className="flex flex-wrap gap-1 border-b-2 border-border-strong pt-2 font-mono text-xs">
-        {[
-          {
-            key: 'ZONES',
-            label: `${lang === 'vi' ? 'VÙNG QUÁI (ZONES)' : 'ZONES'} (${filteredZones.length})`,
-          },
-          {
-            key: 'DENS',
-            label: `${lang === 'vi' ? 'Ổ QUÁI & RÃNH NỨT' : 'DENS & RIFTS'} (${
-              filteredDens.length
-            })`,
-          },
-          {
-            key: 'ECOSYSTEMS',
-            label: `${lang === 'vi' ? 'HỆ SINH THÁI HỌ QUÁI' : 'MONSTER ECOSYSTEMS'} (${
-              allEcosystems.length
-            })`,
-          },
-          {
-            key: 'WAYSTONES',
-            label: `${lang === 'vi' ? 'TRỤ WAYSTONE' : 'WAYSTONES'} (${allWaystones.length})`,
-          },
-          {
-            key: 'SAFEZONES',
-            label: `${lang === 'vi' ? 'KHU AN TOÀN' : 'SAFEZONES'} (${filteredSafezones.length})`,
-          },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setActiveTab(tab.key)}
-            className={`cursor-pointer rounded-none border-x border-t border-border-strong px-3.5 py-2 font-bold transition-colors duration-150 ${
-              activeTab === tab.key
-                ? 'bg-ink-primary text-white'
-                : 'bg-surface text-ink-primary hover:bg-subheader'
-            }`}
-          >
-            [{tab.label}]
-          </button>
-        ))}
-      </div>
+      {/* Khối 2: Bảng dữ liệu & Sub-header liền khối gọn trong 1 màn hình */}
+      <section ref={tableSectionRef} className="min-h-screen space-y-2.5 bg-canvas pt-3">
+        <div className="grid grid-cols-2 rounded-none border-2 border-border-strong bg-surface font-mono text-xs sm:grid-cols-3 lg:grid-cols-5">
+          {[
+            {
+              key: 'ZONES',
+              label: `${lang === 'vi' ? 'VÙNG QUÁI (ZONES)' : 'ZONES'} (${filteredZones.length})`,
+            },
+            {
+              key: 'DENS',
+              label: `${lang === 'vi' ? 'Ổ QUÁI & RÃNH NỨT' : 'DENS & RIFTS'} (${
+                filteredDens.length
+              })`,
+            },
+            {
+              key: 'ECOSYSTEMS',
+              label: `${lang === 'vi' ? 'HỆ SINH THÁI HỌ QUÁI' : 'MONSTER ECOSYSTEMS'} (${
+                allEcosystems.length
+              })`,
+            },
+            {
+              key: 'WAYSTONES',
+              label: `${lang === 'vi' ? 'TRỤ WAYSTONE' : 'WAYSTONES'} (${allWaystones.length})`,
+            },
+            {
+              key: 'SAFEZONES',
+              label: `${lang === 'vi' ? 'KHU AN TOÀN' : 'SAFEZONES'} (${filteredSafezones.length})`,
+            },
+          ].map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => handleSelectSubTab(tab.key)}
+                className={`cursor-pointer rounded-none border-b border-r border-border-strong px-3 py-2.5 text-center font-bold transition-colors duration-150 last:border-r-0 lg:border-b-0 ${
+                  isActive
+                    ? 'bg-ink-primary text-white'
+                    : 'bg-surface text-ink-secondary hover:bg-subheader hover:text-ink-primary'
+                }`}
+              >
+                [{tab.label}]
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Nội dung từng Tab đã tách module */}
-      <div key={activeTab} className="animate-fade-slide-up">
-        {activeTab === 'ZONES' && (
-          <WorldZonesTab
-            zones={filteredZones}
-            loading={zonesLoading}
-            onLocateOnMap={handleLocateOnMap}
-            lang={lang}
-          />
-        )}
+        <div key={activeTab} className="animate-fade-slide-up">
+          {activeTab === 'ZONES' && (
+            <WorldZonesTab
+              zones={filteredZones}
+              loading={zonesLoading}
+              onLocateOnMap={handleLocateOnMap}
+              lang={lang}
+            />
+          )}
 
-        {activeTab === 'DENS' && (
-          <WorldDensTab
-            dens={filteredDens}
-            loading={densLoading}
-            onLocateOnMap={handleLocateOnMap}
-            lang={lang}
-          />
-        )}
+          {activeTab === 'DENS' && (
+            <WorldDensTab
+              dens={filteredDens}
+              loading={densLoading}
+              onLocateOnMap={handleLocateOnMap}
+              lang={lang}
+            />
+          )}
 
-        {activeTab === 'ECOSYSTEMS' && (
-          <WorldEcosystemsTab
-            ecosystems={allEcosystems}
-            loading={ecosystemsLoading}
-            lang={lang}
-          />
-        )}
+          {activeTab === 'ECOSYSTEMS' && (
+            <WorldEcosystemsTab
+              ecosystems={allEcosystems}
+              loading={ecosystemsLoading}
+              lang={lang}
+            />
+          )}
 
-        {activeTab === 'WAYSTONES' && (
-          <WorldWaystonesTab
-            waystones={allWaystones}
-            loading={waystonesLoading}
-            onLocateOnMap={handleLocateOnMap}
-            lang={lang}
-          />
-        )}
+          {activeTab === 'WAYSTONES' && (
+            <WorldWaystonesTab
+              waystones={allWaystones}
+              loading={waystonesLoading}
+              onLocateOnMap={handleLocateOnMap}
+              lang={lang}
+            />
+          )}
 
-        {activeTab === 'SAFEZONES' && (
-          <WorldSafezonesTab
-            safezones={filteredSafezones}
-            loading={safezonesLoading}
-            onLocateOnMap={handleLocateOnMap}
-            lang={lang}
-          />
-        )}
-      </div>
+          {activeTab === 'SAFEZONES' && (
+            <WorldSafezonesTab
+              safezones={filteredSafezones}
+              loading={safezonesLoading}
+              onLocateOnMap={handleLocateOnMap}
+              lang={lang}
+            />
+          )}
+        </div>
+      </section>
     </div>
   );
 }

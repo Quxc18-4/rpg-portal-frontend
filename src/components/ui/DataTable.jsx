@@ -5,18 +5,25 @@ export default function DataTable({
   loading = false,
   emptyText = '[KHÔNG CÓ DỮ LIỆU]',
   mobileCardMode = true,
+  minBodyHeightClass = 'min-h-[420px]',
 }) {
   return (
-    <div className="w-full border border-border-strong bg-surface font-mono text-xs">
+    <div className="w-full rounded-none border border-border-strong bg-surface font-mono text-xs">
       {/* MOBILE CARD VIEW (< 768px) */}
       {mobileCardMode && (
         <div className="divide-y divide-border-strong md:hidden">
           {loading ? (
-            <div className="px-4 py-8 text-center text-ink-secondary">
+            <div
+              className={`flex items-center justify-center px-4 py-8 text-center text-ink-secondary ${minBodyHeightClass}`}
+            >
               [ĐANG TẢI DỮ LIỆU...]
             </div>
           ) : rows.length === 0 ? (
-            <div className="px-4 py-8 text-center text-ink-secondary">{emptyText}</div>
+            <div
+              className={`flex items-center justify-center px-4 py-8 text-center text-ink-secondary ${minBodyHeightClass}`}
+            >
+              {emptyText}
+            </div>
           ) : (
             rows.map((row, rIdx) => {
               const key = typeof rowKey === 'function' ? rowKey(row, rIdx) : rIdx;
@@ -70,7 +77,7 @@ export default function DataTable({
               {columns.map((col, idx) => (
                 <th
                   key={col.key || idx}
-                  className={`border-r border-border-subtle px-3 py-2.5 font-bold uppercase last:border-r-0 ${
+                  className={`border-r border-border-subtle px-3 py-2 font-bold uppercase last:border-r-0 ${
                     col.align === 'right'
                       ? 'text-right'
                       : col.align === 'center'
@@ -90,7 +97,9 @@ export default function DataTable({
                   colSpan={Math.max(1, columns.length)}
                   className="px-4 py-8 text-center text-ink-secondary"
                 >
-                  [ĐANG TẢI DỮ LIỆU...]
+                  <div className={`flex items-center justify-center ${minBodyHeightClass}`}>
+                    [ĐANG TẢI DỮ LIỆU...]
+                  </div>
                 </td>
               </tr>
             ) : rows.length === 0 ? (
@@ -99,7 +108,9 @@ export default function DataTable({
                   colSpan={Math.max(1, columns.length)}
                   className="px-4 py-8 text-center text-ink-secondary"
                 >
-                  {emptyText}
+                  <div className={`flex items-center justify-center ${minBodyHeightClass}`}>
+                    {emptyText}
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -108,12 +119,12 @@ export default function DataTable({
                 return (
                   <tr
                     key={key}
-                    className="border-b border-border-subtle odd:bg-surface even:bg-canvas/50 hover:bg-subheader/60 last:border-b-0"
+                    className="border-b border-border-subtle transition-colors duration-150 odd:bg-surface even:bg-canvas/50 hover:bg-subheader/60 last:border-b-0"
                   >
                     {columns.map((col, cIdx) => (
                       <td
                         key={col.key || cIdx}
-                        className={`break-words border-r border-border-subtle px-3 py-2.5 align-top last:border-r-0 ${
+                        className={`break-words border-r border-border-subtle px-3 py-2 align-middle last:border-r-0 ${
                           col.align === 'right'
                             ? 'text-right'
                             : col.align === 'center'

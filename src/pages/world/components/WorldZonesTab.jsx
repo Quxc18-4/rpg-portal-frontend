@@ -84,8 +84,8 @@ export default function WorldZonesTab({
       render: (row) => {
         const isCave = row.layer === 'UNDERGROUND';
         return (
-          <div className="space-y-0.5 font-mono text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="space-y-1 font-mono text-xs">
+            <div className="flex items-center gap-1.5 whitespace-nowrap">
               <StatusTag
                 label={isCave ? 'CAVE (Y<50)' : 'SURFACE'}
                 variant={isCave ? 'neutral' : 'crimson'}
@@ -103,9 +103,10 @@ export default function WorldZonesTab({
     },
     {
       key: 'level',
-      header: lang === 'vi' ? 'CẤP ĐỘ // THÀNH CHÍNH GẦN NHẤT' : 'LEVEL // NEAREST TOWN',
+      width: '215px',
+      header: lang === 'vi' ? 'CẤP ĐỘ // THÀNH CHÍNH' : 'LEVEL // NEAREST TOWN',
       render: (row) => (
-        <div className="font-mono text-xs tabular-nums">
+        <div className="space-y-1 font-mono text-xs tabular-nums whitespace-nowrap">
           <div className="font-bold text-ink-primary">
             Lv.{row.level}{' '}
             <span className="font-normal text-ink-secondary">
@@ -120,6 +121,7 @@ export default function WorldZonesTab({
     },
     {
       key: 'stage',
+      width: '225px',
       header: lang === 'vi' ? 'GIAI ĐOẠN // TIẾN ĐỘ' : 'STAGE // PROGRESS',
       render: (row) => {
         const isDead = row.state === 'DEAD_ZONE';
@@ -129,13 +131,20 @@ export default function WorldZonesTab({
         const respawnMs = row.deadRemainingMs ?? row.respawnRemainingMs ?? row.remainingMs;
 
         return (
-          <div className="space-y-1 font-mono text-xs tabular-nums">
-            <StatusTag
-              label={isDead ? 'DEAD_ZONE (15m)' : `${row.state} // STAGE ${row.growthStage}`}
-              variant={isDead ? 'neutral' : row.growthStage >= 4 ? 'crimson' : 'amber'}
-            />
+          <div className="space-y-1.5 font-mono text-xs tabular-nums">
+            <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+              <StatusTag
+                label={isDead ? 'DEAD_ZONE (15m)' : `${row.state} // STAGE ${row.growthStage}`}
+                variant={isDead ? 'neutral' : row.growthStage >= 4 ? 'crimson' : 'amber'}
+              />
+              {!isDead && (
+                <span className="text-[11px] font-bold text-ink-primary">
+                  {currentKills} / {targetKills}
+                </span>
+              )}
+            </div>
             {isDead ? (
-              <div className="text-[11px] text-ink-secondary">
+              <div className="text-[11px] text-ink-secondary whitespace-nowrap">
                 {respawnMs
                   ? `${lang === 'vi' ? 'Tan biến sau' : 'Despawns in'}: ${formatCountdown(respawnMs)}`
                   : lang === 'vi'
@@ -143,16 +152,11 @@ export default function WorldZonesTab({
                   : 'Regenerating...'}
               </div>
             ) : (
-              <div className="space-y-1">
-                <div className="text-[11px] text-ink-secondary">
-                  {currentKills} / {targetKills}
-                </div>
-                <div className="h-1.5 w-24 rounded-none border border-border-strong bg-canvas">
-                  <div
-                    className="h-full bg-accent-crimson transition-[width] duration-300"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
+              <div className="h-1.5 w-full rounded-none border border-border-strong bg-canvas">
+                <div
+                  className="h-full bg-accent-crimson transition-[width] duration-300"
+                  style={{ width: `${pct}%` }}
+                />
               </div>
             )}
           </div>
@@ -161,9 +165,11 @@ export default function WorldZonesTab({
     },
     {
       key: 'coords',
+      width: '145px',
+      cellClassName: 'whitespace-nowrap',
       header: lang === 'vi' ? 'TỌA ĐỘ' : 'COORDINATES',
       render: (row) => (
-        <span className="font-mono text-xs font-bold text-ink-primary tabular-nums">
+        <span className="font-mono text-xs font-bold text-ink-primary tabular-nums whitespace-nowrap">
           {Math.round(row.coordinates.x)}, {Math.round(row.coordinates.y)},{' '}
           {Math.round(row.coordinates.z)}
         </span>
@@ -172,12 +178,14 @@ export default function WorldZonesTab({
     {
       key: 'action',
       align: 'right',
+      width: '105px',
+      cellClassName: 'whitespace-nowrap',
       header: 'RADAR',
       render: (row) => (
         <button
           type="button"
           onClick={() => onLocateOnMap(row, 'ZONE')}
-          className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold transition-colors duration-150 hover:bg-ink-primary hover:text-white"
+          className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold whitespace-nowrap transition-colors duration-150 hover:bg-ink-primary hover:text-white"
         >
           [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
         </button>
@@ -229,12 +237,17 @@ export default function WorldZonesTab({
         lang={lang}
       />
 
-      <DataTable
-        columns={columns}
-        rows={paginatedRows}
-        rowKey={(row, idx) => row.id || idx}
-        loading={loading}
-      />
+      <div
+        key={`${q}|${selectedTown}|${sortMode}|${safePage}`}
+        className="animate-fade-slide-up"
+      >
+        <DataTable
+          columns={columns}
+          rows={paginatedRows}
+          rowKey={(row, idx) => row.id || idx}
+          loading={loading}
+        />
+      </div>
     </div>
   );
 }

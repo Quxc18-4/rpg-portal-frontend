@@ -39,7 +39,7 @@ export default function WorldWaystonesTab({
       key: 'name',
       header: lang === 'vi' ? 'TRỤ DỊCH CHUYỂN // CHỦ SỞ HỮU' : 'WAYSTONE // OWNER',
       render: (row) => (
-        <div className="font-mono text-xs">
+        <div className="space-y-1 font-mono text-xs">
           <div className="font-sans text-sm font-bold text-ink-primary">
             {row.customName || row.waystoneId}
           </div>
@@ -51,6 +51,8 @@ export default function WorldWaystonesTab({
     },
     {
       key: 'fee',
+      width: '165px',
+      cellClassName: 'whitespace-nowrap',
       header: lang === 'vi' ? 'PHÍ DỊCH CHUYỂN' : 'VISIT FEE',
       render: (row) => (
         <span className="font-mono text-xs font-bold text-accent-emerald tabular-nums">
@@ -60,9 +62,10 @@ export default function WorldWaystonesTab({
     },
     {
       key: 'coords',
+      width: '260px',
       header: lang === 'vi' ? 'TỌA ĐỘ // QUYỀN TRUY CẬP' : 'COORDINATES // ACCESS',
       render: (row) => (
-        <div className="space-y-0.5 font-mono text-xs tabular-nums">
+        <div className="space-y-1 font-mono text-xs tabular-nums whitespace-nowrap">
           <StatusTag
             label={row.accessLevel}
             variant={
@@ -89,13 +92,15 @@ export default function WorldWaystonesTab({
     {
       key: 'action',
       align: 'right',
+      width: '105px',
+      cellClassName: 'whitespace-nowrap',
       header: 'RADAR',
       render: (row) =>
         row.coordinates ? (
           <button
             type="button"
             onClick={() => onLocateOnMap(row, 'WAYSTONE')}
-            className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold transition-colors duration-150 hover:bg-ink-primary hover:text-white"
+            className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold whitespace-nowrap transition-colors duration-150 hover:bg-ink-primary hover:text-white"
           >
             [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
           </button>
@@ -138,12 +143,17 @@ export default function WorldWaystonesTab({
         lang={lang}
       />
 
-      <DataTable
-        columns={columns}
-        rows={paginatedRows}
-        rowKey={(row, idx) => row.id || idx}
-        loading={loading}
-      />
+      <div
+        key={`${q}|${sortMode}|${safePage}`}
+        className="animate-fade-slide-up"
+      >
+        <DataTable
+          columns={columns}
+          rows={paginatedRows}
+          rowKey={(row, idx) => row.id || idx}
+          loading={loading}
+        />
+      </div>
     </div>
   );
 }

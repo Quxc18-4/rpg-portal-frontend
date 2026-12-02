@@ -37,7 +37,7 @@ export default function WorldSafezonesTab({
       key: 'name',
       header: lang === 'vi' ? 'KHU AN TOÀN' : 'SAFEZONE',
       render: (row) => (
-        <div className="flex items-center gap-2 font-mono text-xs">
+        <div className="flex items-center gap-2 font-mono text-xs whitespace-nowrap">
           <StatusTag
             label={row.isOutpost ? 'OUTPOST' : 'MAIN TOWN'}
             variant="emerald"
@@ -48,6 +48,8 @@ export default function WorldSafezonesTab({
     },
     {
       key: 'radius',
+      width: '170px',
+      cellClassName: 'whitespace-nowrap',
       header: lang === 'vi' ? 'BÁN KÍNH BẢO VỆ' : 'RADIUS',
       render: (row) => (
         <span className="font-mono text-xs font-bold tabular-nums">{row.radius} blocks</span>
@@ -55,6 +57,8 @@ export default function WorldSafezonesTab({
     },
     {
       key: 'coords',
+      width: '180px',
+      cellClassName: 'whitespace-nowrap',
       header: lang === 'vi' ? 'TỌA ĐỘ' : 'COORDINATES',
       render: (row) => (
         <span className="font-mono text-xs font-bold tabular-nums">
@@ -66,12 +70,14 @@ export default function WorldSafezonesTab({
     {
       key: 'action',
       align: 'right',
+      width: '105px',
+      cellClassName: 'whitespace-nowrap',
       header: 'RADAR',
       render: (row) => (
         <button
           type="button"
           onClick={() => onLocateOnMap(row, 'SAFEZONE')}
-          className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold transition-colors duration-150 hover:bg-ink-primary hover:text-white"
+          className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold whitespace-nowrap transition-colors duration-150 hover:bg-ink-primary hover:text-white"
         >
           [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
         </button>
@@ -110,12 +116,17 @@ export default function WorldSafezonesTab({
         lang={lang}
       />
 
-      <DataTable
-        columns={columns}
-        rows={paginatedRows}
-        rowKey={(row, idx) => row.id || idx}
-        loading={loading}
-      />
+      <div
+        key={`${q}|${sortMode}|${safePage}`}
+        className="animate-fade-slide-up"
+      >
+        <DataTable
+          columns={columns}
+          rows={paginatedRows}
+          rowKey={(row, idx) => row.id || idx}
+          loading={loading}
+        />
+      </div>
     </div>
   );
 }
