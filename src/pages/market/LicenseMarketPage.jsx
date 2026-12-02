@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { marketApi } from '../../api/services/market.api';
 import { useQueryParams } from '../../hooks/useQueryParams';
@@ -25,18 +25,27 @@ export default function LicenseMarketPage() {
     limit: '20',
   });
 
+  const apiStatusParam = params.status === 'open_bet' ? 'active' : params.status || 'all';
+
   const { data, loading, error, reload } = useAsyncData(
     () =>
       marketApi.getLicenses({
         q: params.q || undefined,
-        status: params.status || 'all',
+        status: apiStatusParam,
         page: params.page || 1,
         limit: params.limit || 20,
       }),
-    [params.q, params.status, params.page, params.limit]
+    [params.q, apiStatusParam, params.page, params.limit]
   );
 
-  const items = data?.items || [];
+  const rawItems = useMemo(() => data?.items || [], [data]);
+  const items = useMemo(() => {
+    if (params.status === 'open_bet') {
+      return rawItems.filter((row) => Boolean(row.raceStatus?.isBettingOpen));
+    }
+    return rawItems;
+  }, [rawItems, params.status]);
+
   const summary = data?.summary || { totalPools: 0, activePoolsCount: 0 };
   const pagination = data?.pagination || { page: 1, totalPages: 1, totalItems: 0 };
 
@@ -336,6 +345,10 @@ export default function LicenseMarketPage() {
                 options: [
                   { value: 'all', label: lang === 'vi' ? 'TẤT CẢ' : 'ALL' },
                   {
+                    value: 'open_bet',
+                    label: lang === 'vi' ? 'ĐANG MỞ CƯỢC (< 70%)' : 'BETTING OPEN (< 70%)',
+                  },
+                  {
                     value: 'active',
                     label: lang === 'vi' ? 'ĐANG CÓ NGƯỜI GÓP' : 'ACTIVE POOLS',
                   },
@@ -353,7 +366,12 @@ export default function LicenseMarketPage() {
           )}
 
           <div>
-            <DataTable columns={columns} rows={items} rowKey="id" loading={loading} />
+            <DataTable
+              columns={columns}
+              rows={items}
+              rowKey={(row, idx) => row.itemId || row.id || idx}
+              loading={loading}
+            />
             <PaginationBar
               page={pagination.page}
               totalPages={pagination.totalPages}

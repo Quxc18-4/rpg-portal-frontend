@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { marketApi } from '../../../api/services/market.api';
 import { useAsyncData } from '../../../hooks/useAsyncData';
@@ -79,6 +80,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitReceipt, setSubmitReceipt] = useState(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
 
   const {
     data: poolData,
@@ -91,6 +93,34 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
     { immediate: Boolean(itemId) }
   );
 
+  // Khóa cuộn nền & hỗ trợ phím ESC đóng modal
+  useEffect(() => {
+    if (!license) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose?.();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [license, submitting, onClose]);
+
+  // Tự động cập nhật tỷ lệ & tiến độ đua mỗi 8 giây khi kèo đang mở
+  useEffect(() => {
+    if (!license || !autoRefresh || !poolData?.isBettingOpen) return undefined;
+    const timer = setInterval(() => {
+      reloadPool();
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [license, autoRefresh, poolData?.isBettingOpen, reloadPool]);
+
   const candidates = useMemo(
     () => (Array.isArray(poolData?.candidates) ? poolData.candidates : []),
     [poolData]
@@ -98,7 +128,6 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
 
   const currentUserUuid = user?.uuid || '';
 
-  // Tự chọn ứng viên hợp lệ đầu tiên (không phải bản thân người đang đăng nhập)
   const activeCandidate = useMemo(() => {
     const eligible = candidates.filter(
       (c) => !currentUserUuid || c.candidateUuid !== currentUserUuid
@@ -136,7 +165,6 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
     setTotalCopper(Math.min(maxBetCopper, combined));
   };
 
-  // Dự tính tiền nhận về theo thuế lũy tiến (5%/8%/12%) + trần x5.0
   const payoutEstimate = useMemo(() => {
     if (!activeCandidate || numericStake < MIN_BET_COPPER) return null;
     const currentTotalPool = Number(poolData?.totalPool || 0);
@@ -208,13 +236,15 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
   );
   const houseTaxPct = Number(poolData?.houseTaxPercent ?? 5);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      onClick={() => {
+        if (!submitting) onClose?.();
+      }}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col border-2 border-border-strong bg-surface font-mono text-xs"
+        className="animate-fade-slide-up flex max-h-[92vh] w-full max-w-4xl flex-col border-2 border-border-strong bg-surface font-mono text-xs"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Modal */}
@@ -252,6 +282,19 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
           </div>
 
           <div className="flex items-center gap-2">
+            {isBettingOpen && (
+              <button
+                type="button"
+                onClick={() => setAutoRefresh((prev) => !prev)}
+                className={`border border-border-strong px-2.5 py-1 text-[11px] font-bold ${
+                  autoRefresh
+                    ? 'bg-accent-emerald/15 text-accent-emerald'
+                    : 'bg-canvas text-ink-secondary'
+                }`}
+              >
+                {autoRefresh ? '[LIVE 8S: ON]' : '[LIVE 8S: OFF]'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => reloadPool()}
@@ -261,6 +304,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
             </button>
             <button
               type="button"
+              disabled={submitting}
               onClick={onClose}
               className="border border-border-strong bg-ink-primary px-3 py-1 font-bold text-white hover:bg-accent-crimson"
             >
@@ -544,13 +588,13 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
 
                   <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
                     <span className="text-[10px] font-bold text-ink-secondary">
-                      {lang === 'vi' ? 'THÊM NHANH:' : 'QUICK ADD:'}
+                      {lang === 'vi' ? 'CHỌN NHANH:' : 'QUICK STAKE:'}
                     </span>
                     {[
-                      { label: '+10 Đ', add: 10 },
-                      { label: '+64 Đ (1 Bạc)', add: 64 },
-                      { label: '+512 Đ (8 Bạc)', add: 512 },
-                      { label: '+4,096 Đ (1 Vàng)', add: 4096 },
+                      { label: '+1 Bạc (64Đ)', add: 64 },
+                      { label: '+8 Bạc (512Đ)', add: 512 },
+                      { label: '+1 Vàng (4,096Đ)', add: 4096 },
+                      { label: '+5 Vàng', add: 4096 * 5 },
                     ].map((preset) => (
                       <button
                         key={preset.add}
@@ -563,6 +607,13 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                         {preset.label}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => setTotalCopper(maxBetCopper)}
+                      className="border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-accent-amber hover:bg-subheader"
+                    >
+                      [MAX 50V]
+                    </button>
                     <button
                       type="button"
                       onClick={() => setTotalCopper(MIN_BET_COPPER)}
@@ -651,6 +702,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
