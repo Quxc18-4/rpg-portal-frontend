@@ -57,6 +57,84 @@
   }
 }
 
+@keyframes pageSlideNext {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pageSlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes tacticalScan {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes equalizerPulse {
+  0%, 100% {
+    transform: scaleY(0.28);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes spinClockwise {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spinCounterClockwise {
+  from {
+    transform: rotate(45deg);
+  }
+  to {
+    transform: rotate(-315deg);
+  }
+}
+
+@keyframes routeLaserSweep {
+  0% {
+    width: 0%;
+    opacity: 1;
+  }
+  65% {
+    width: 82%;
+    opacity: 1;
+  }
+  100% {
+    width: 100%;
+    opacity: 0;
+  }
+}
+
 @layer base {
   *,
   *::before,
@@ -74,9 +152,9 @@
     background-color: #0E0C0A;
     color: #F5F5F4;
     font-family: var(--font-sans);
+    scroll-behavior: smooth;
   }
 
-  /* Thanh cuộn tối mỏng thay thế thanh trượt trắng mặc định */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -94,7 +172,6 @@
     background: #F59E0B;
   }
 
-  /* Ẩn nút mũi tên trắng mặc định của input[type="number"] (đã có nút - / + riêng) */
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -112,7 +189,6 @@
   }
 }
 
-/* Sửa triệt để các nút/tab dùng bg-ink-primary (bị biến thành nền trắng) và hiệu ứng hover */
 .bg-ink-primary {
   background-color: #F59E0B !important;
   border-color: #F59E0B !important;
@@ -145,6 +221,35 @@
   }
 
   .animate-fade-slide-up {
-    animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: fadeSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-page-next {
+    animation: pageSlideNext 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-page-prev {
+    animation: pageSlidePrev 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-tactical-scan {
+    animation: tacticalScan 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .animate-eq-bar {
+    animation: equalizerPulse 0.95s ease-in-out infinite;
+    transform-origin: bottom;
+  }
+
+  .animate-spin-cw {
+    animation: spinClockwise 5s linear infinite;
+  }
+
+  .animate-spin-ccw {
+    animation: spinCounterClockwise 3.6s linear infinite;
+  }
+
+  .animate-route-laser {
+    animation: routeLaserSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 }
