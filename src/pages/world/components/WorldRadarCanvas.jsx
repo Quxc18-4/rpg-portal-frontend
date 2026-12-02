@@ -89,6 +89,32 @@ function drawCenteredLabel(ctx, text, x, y, textColor) {
   ctx.restore();
 }
 
+function drawTacticalLockReticle(ctx, sx, sy, size = 14) {
+  const arm = 6;
+  ctx.save();
+  ctx.strokeStyle = '#141416';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  // Góc trên trái
+  ctx.moveTo(sx - size, sy - size + arm);
+  ctx.lineTo(sx - size, sy - size);
+  ctx.lineTo(sx - size + arm, sy - size);
+  // Góc trên phải
+  ctx.moveTo(sx + size - arm, sy - size);
+  ctx.lineTo(sx + size, sy - size);
+  ctx.lineTo(sx + size, sy - size + arm);
+  // Góc dưới phải
+  ctx.moveTo(sx + size, sy + size - arm);
+  ctx.lineTo(sx + size, sy + size);
+  ctx.lineTo(sx + size - arm, sy + size);
+  // Góc dưới trái
+  ctx.moveTo(sx - size + arm, sy + size);
+  ctx.lineTo(sx - size, sy + size);
+  ctx.lineTo(sx - size, sy + size - arm);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export default function WorldRadarCanvas({
   safezones = [],
   zones = [],
@@ -104,6 +130,7 @@ export default function WorldRadarCanvas({
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
   const offscreenRef = useRef(null);
+  const animRef = useRef(null);
   const dragRef = useRef({
     dragging: false,
     startX: 0,
@@ -114,7 +141,7 @@ export default function WorldRadarCanvas({
   });
 
   const [camera, setCamera] = useState({ x: 0, z: 0, zoom: 0.25 });
-  const [prevFocusTarget, setPrevFocusTarget] = useState(focusTarget);
+  const [isDragging, setIsDragging] = useState(false);
   const [hoverCoords, setHoverCoords] = useState({ x: 0, z: 0 });
   const [hoveredPin, setHoveredPin] = useState(null);
   const [canvasSize, setCanvasSize] = useState({ width: 1100, height: 680 });
@@ -124,17 +151,72 @@ export default function WorldRadarCanvas({
     viewStateRef.current = { camera, canvasSize };
   }, [camera, canvasSize]);
 
-  if (focusTarget !== prevFocusTarget) {
-    setPrevFocusTarget(focusTarget);
-    if (focusTarget && typeof focusTarget.x === 'number' && typeof focusTarget.z === 'number') {
-      setCamera((prev) => ({
-        ...prev,
+  const cancelCameraAnimation = () => {
+    if (animRef.current !== null) {
+      window.cancelAnimationFrame(animRef.current);
+      animRef.current = null;
+    }
+  };
+
+  const animateCameraTo = (target, duration = 220) => {
+    cancelCameraAnimation();
+    const startCam = viewStateRef.current.camera;
+    const endX = target.x !== undefined ? target.x : startCam.x;
+    const endZ = target.z !== undefined ? target.z : startCam.z;
+    const endZoom =
+      target.zoom !== undefined
+        ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(target.zoom.toFixed(4))))
+        : startCam.zoom;
+
+    if (
+      Math.abs(endX - startCam.x) < 0.5 &&
+      Math.abs(endZ - startCam.z) < 0.5 &&
+      Math.abs(endZoom - startCam.zoom) < 0.001
+    ) {
+      setCamera({ x: Math.round(endX), z: Math.round(endZ), zoom: endZoom });
+      return;
+    }
+
+    const startTime = performance.now();
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+
+      setCamera({
+        x: Math.round(startCam.x + (endX - startCam.x) * ease),
+        z: Math.round(startCam.z + (endZ - startCam.z) * ease),
+        zoom: Number((startCam.zoom + (endZoom - startCam.zoom) * ease).toFixed(4)),
+      });
+
+      if (t < 1) {
+        animRef.current = window.requestAnimationFrame(step);
+      } else {
+        animRef.current = null;
+      }
+    };
+
+    animRef.current = window.requestAnimationFrame(step);
+  };
+
+  useEffect(() => {
+    return () => cancelCameraAnimation();
+  }, []);
+
+  useEffect(() => {
+    if (!focusTarget || typeof focusTarget.x !== 'number' || typeof focusTarget.z !== 'number') {
+      return;
+    }
+    const currentZoom = viewStateRef.current.camera.zoom;
+    animateCameraTo(
+      {
         x: focusTarget.x,
         z: focusTarget.z,
-        zoom: prev.zoom < 0.5 ? 0.5 : prev.zoom,
-      }));
-    }
-  }
+        zoom: currentZoom < 0.55 ? 0.55 : currentZoom,
+      },
+      240
+    );
+  }, [focusTarget]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -166,6 +248,7 @@ export default function WorldRadarCanvas({
     const handleWheel = (e) => {
       e.preventDefault();
       e.stopPropagation();
+      cancelCameraAnimation();
 
       const rect = canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
@@ -377,7 +460,7 @@ export default function WorldRadarCanvas({
       ctx.restore();
     };
 
-    // --- LỚP 4: ZONES (Hướng 2: Mặt đất = nền trơn + viền liền + tâm đặc | Hang động = chấm bi + viền kép nét đứt + tâm rỗng) ---
+    // --- LỚP 4: ZONES ---
     const higherThanZones = [...rank1Safezones, ...rank2Waystones, ...rank3Dens];
     for (const item of rank4Zones) {
       const z = item.raw;
@@ -400,13 +483,11 @@ export default function WorldRadarCanvas({
         strokeStyle,
         lineDash: isDead ? [2, 4] : isCave ? [6, 4] : [],
         isSelected,
-        // Viền kép nét đứt bên trong cho vùng hang động
         secondaryRingColor: isCave ? strokeStyle : null,
         secondaryRingDash: isCave ? [3, 4] : [],
         secondaryRingOffset: -4,
       });
 
-      // Điểm tâm Zone: Mặt đất = vuông đặc (■) | Hang động = vuông rỗng (□)
       if (isCave) {
         ctx.fillStyle = '#F4F3EF';
         ctx.fillRect(item.sx - 4, item.sy - 4, 8, 8);
@@ -423,7 +504,6 @@ export default function WorldRadarCanvas({
         }
       }
 
-      // Nhãn căn giữa theo tâm
       if (zoom >= 0.14 || isSelected) {
         ctx.font = 'bold 10px "JetBrains Mono", monospace';
         const compactLabel =
@@ -436,7 +516,7 @@ export default function WorldRadarCanvas({
       }
     }
 
-    // --- LỚP 3: DEN & RIFT (Màu Đỏ Son, bán kính 150m; Rift hang động viền nét đứt) ---
+    // --- LỚP 3: DEN & RIFT ---
     const higherThanDens = [...rank1Safezones, ...rank2Waystones];
     for (const item of rank3Dens) {
       const den = item.raw;
@@ -514,7 +594,7 @@ export default function WorldRadarCanvas({
       }
     }
 
-    // --- LỚP 1: SAFEZONE (Màu Vàng Kim) ---
+    // --- LỚP 1: SAFEZONE ---
     for (const item of rank1Safezones) {
       const sz = item.raw;
       const isSelected = selectedEntity?.kind === 'SAFEZONE' && selectedEntity?.id === sz.id;
@@ -554,17 +634,21 @@ export default function WorldRadarCanvas({
       );
     }
 
-    // Khung khóa mục tiêu đang chọn
+    // Khung khóa mục tiêu 4 góc sắc cạnh
     if (selectedEntity?.coordinates) {
       const { sx, sy } = worldToScreen(selectedEntity.coordinates.x, selectedEntity.coordinates.z);
-      ctx.strokeStyle = '#141416';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(sx - 13, sy - 13, 26, 26);
+      drawTacticalLockReticle(ctx, sx, sy, 15);
     }
 
     // Thẻ tên đầy đủ khi di chuột trực tiếp qua tâm điểm
     if (hoveredPin?.coordinates) {
       const { sx, sy } = worldToScreen(hoveredPin.coordinates.x, hoveredPin.coordinates.z);
+      ctx.save();
+      ctx.strokeStyle = '#0F766E';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx - 10, sy - 10, 20, 20);
+      ctx.restore();
+
       const title =
         hoveredPin.localizedName ||
         hoveredPin.localizedMob ||
@@ -621,6 +705,8 @@ export default function WorldRadarCanvas({
   };
 
   const handleMouseDown = (e) => {
+    cancelCameraAnimation();
+    setIsDragging(true);
     dragRef.current = {
       dragging: true,
       startX: e.clientX,
@@ -660,6 +746,7 @@ export default function WorldRadarCanvas({
   const handleMouseUp = (e) => {
     const wasDragging = dragRef.current.dragging && dragRef.current.moved;
     dragRef.current.dragging = false;
+    setIsDragging(false);
     if (wasDragging) return;
 
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -705,16 +792,22 @@ export default function WorldRadarCanvas({
   };
 
   const applyButtonZoom = (multiplier) => {
-    setCamera((prev) => ({
-      ...prev,
-      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number((prev.zoom * multiplier).toFixed(3)))),
-    }));
+    const current = viewStateRef.current.camera;
+    animateCameraTo({ zoom: current.zoom * multiplier }, 170);
   };
 
   const scaleBlocks = Math.round(100 / camera.zoom);
+  const canvasCursorClass = isDragging
+    ? 'cursor-grabbing'
+    : hoveredPin
+    ? 'cursor-pointer'
+    : 'cursor-crosshair';
 
   return (
-    <div ref={containerRef} className="border-2 border-border-strong bg-surface font-mono text-xs">
+    <div
+      ref={containerRef}
+      className="rounded-none border-2 border-border-strong bg-surface font-mono text-xs"
+    >
       {/* Thanh điều khiển Radar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-subheader px-3 py-2">
         <div className="flex flex-wrap items-center gap-2 tabular-nums">
@@ -735,21 +828,21 @@ export default function WorldRadarCanvas({
           <button
             type="button"
             onClick={() => applyButtonZoom(0.75)}
-            className="border border-border-strong bg-surface px-2 py-0.5 font-bold hover:bg-canvas"
+            className="cursor-pointer rounded-none border border-border-strong bg-surface px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-canvas"
           >
             [-]
           </button>
           <button
             type="button"
-            onClick={() => setCamera((prev) => ({ ...prev, zoom: 0.25 }))}
-            className="border border-border-strong bg-surface px-2 py-0.5 font-bold hover:bg-canvas"
+            onClick={() => animateCameraTo({ zoom: 0.25 }, 180)}
+            className="cursor-pointer rounded-none border border-border-strong bg-surface px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-canvas"
           >
             [0.25x]
           </button>
           <button
             type="button"
-            onClick={() => setCamera((prev) => ({ ...prev, zoom: 1 }))}
-            className={`border border-border-strong px-2 py-0.5 font-bold ${
+            onClick={() => animateCameraTo({ zoom: 1 }, 180)}
+            className={`cursor-pointer rounded-none border border-border-strong px-2 py-0.5 font-bold transition-colors duration-150 ${
               Math.abs(camera.zoom - 1) < 0.01
                 ? 'bg-accent-emerald text-white'
                 : 'bg-surface text-ink-primary hover:bg-canvas'
@@ -760,14 +853,14 @@ export default function WorldRadarCanvas({
           <button
             type="button"
             onClick={() => applyButtonZoom(1.35)}
-            className="border border-border-strong bg-surface px-2 py-0.5 font-bold hover:bg-canvas"
+            className="cursor-pointer rounded-none border border-border-strong bg-surface px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-canvas"
           >
             [+]
           </button>
           <button
             type="button"
-            onClick={() => setCamera((prev) => ({ ...prev, x: 0, z: 0 }))}
-            className="ml-1 border border-border-strong bg-ink-primary px-2.5 py-0.5 font-bold text-white hover:bg-accent-emerald"
+            onClick={() => animateCameraTo({ x: 0, z: 0 }, 240)}
+            className="ml-1 cursor-pointer rounded-none border border-border-strong bg-ink-primary px-2.5 py-0.5 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald"
           >
             [0, 0]
           </button>
@@ -775,7 +868,7 @@ export default function WorldRadarCanvas({
             <button
               type="button"
               onClick={onToggleFullscreen}
-              className="ml-1 border border-border-strong bg-accent-amber px-2.5 py-0.5 font-bold text-white hover:bg-ink-primary"
+              className="ml-1 cursor-pointer rounded-none border border-border-strong bg-accent-amber px-2.5 py-0.5 font-bold text-white transition-colors duration-150 hover:bg-ink-primary"
             >
               {isFullscreen
                 ? lang === 'vi'
@@ -818,12 +911,13 @@ export default function WorldRadarCanvas({
           onMouseUp={handleMouseUp}
           onMouseLeave={() => {
             dragRef.current.dragging = false;
+            setIsDragging(false);
             setHoveredPin(null);
           }}
-          className="block cursor-crosshair"
+          className={`block ${canvasCursorClass}`}
         />
 
-        <div className="pointer-events-none absolute bottom-3 left-3 border border-border-strong bg-surface/95 px-2.5 py-1 text-[10px] font-bold text-ink-primary tabular-nums">
+        <div className="pointer-events-none absolute bottom-3 left-3 rounded-none border border-border-strong bg-surface/95 px-2.5 py-1 text-[10px] font-bold text-ink-primary tabular-nums">
           <div className="mb-1 h-1.5 w-[100px] border-x-2 border-b-2 border-ink-primary" />
           <span>100 PX = {scaleBlocks} BLOCKS</span>
         </div>

@@ -163,10 +163,16 @@ export default function WorldAtlasPage() {
     reloadWaystones();
   };
 
+  const inspectorKey = selectedEntity
+    ? `${selectedEntity.kind}-${
+        selectedEntity.id || selectedEntity.waystoneId || selectedEntity.displayName
+      }`
+    : 'none';
+
   return (
-    <div className="space-y-4">
+    <div className="animate-fade-slide-up space-y-4">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-border-strong bg-surface p-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold uppercase text-accent-emerald">
             <span>[WORLD ATLAS // TACTICAL RADAR &amp; ECOSYSTEMS]</span>
@@ -187,7 +193,7 @@ export default function WorldAtlasPage() {
           <select
             value={selectedWorld}
             onChange={(e) => setSelectedWorld(e.target.value)}
-            className="border border-border-strong bg-canvas px-2.5 py-1.5 font-bold text-ink-primary"
+            className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1.5 font-bold text-ink-primary outline-none transition-colors duration-150 focus:border-accent-emerald"
           >
             {worldOptions.map((w) => (
               <option key={w} value={w}>
@@ -196,7 +202,7 @@ export default function WorldAtlasPage() {
             ))}
           </select>
 
-          <div className="flex border border-border-strong bg-canvas">
+          <div className="flex rounded-none border border-border-strong bg-canvas">
             {[
               { key: 'ALL', label: lang === 'vi' ? 'TẤT CẢ TẦNG' : 'ALL LAYERS' },
               { key: 'SURFACE', label: 'SURFACE (Y>=50)' },
@@ -206,7 +212,7 @@ export default function WorldAtlasPage() {
                 key={item.key}
                 type="button"
                 onClick={() => setLayerFilter(item.key)}
-                className={`px-2.5 py-1.5 text-[11px] font-bold ${
+                className={`cursor-pointer rounded-none px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 ${
                   layerFilter === item.key
                     ? 'bg-ink-primary text-white'
                     : 'text-ink-primary hover:bg-subheader'
@@ -220,7 +226,7 @@ export default function WorldAtlasPage() {
           <button
             type="button"
             onClick={handleSyncAll}
-            className="border border-border-strong bg-ink-primary px-3 py-1.5 font-bold text-white hover:bg-accent-emerald"
+            className="cursor-pointer rounded-none border border-border-strong bg-ink-primary px-3 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald"
           >
             [{lang === 'vi' ? 'ĐỒNG BỘ' : 'SYNC'}]
           </button>
@@ -229,7 +235,7 @@ export default function WorldAtlasPage() {
 
       {/* Banner VIP Intel */}
       {!isVipIntelUnlocked && hiddenLowStageCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border border-accent-amber bg-surface px-4 py-2.5 font-mono text-xs">
+        <div className="animate-fade-slide-up flex flex-wrap items-center justify-between gap-2 rounded-none border border-accent-amber bg-surface px-4 py-2.5 font-mono text-xs">
           <span className="text-ink-primary">
             <strong className="text-accent-amber">[VIP INTEL]:</strong>{' '}
             {lang === 'vi'
@@ -238,7 +244,7 @@ export default function WorldAtlasPage() {
           </span>
           <Link
             to="/shop"
-            className="border border-border-strong bg-accent-amber px-3 py-1 font-bold text-white hover:bg-ink-primary"
+            className="rounded-none border border-border-strong bg-accent-amber px-3 py-1 font-bold text-white transition-colors duration-150 hover:bg-ink-primary"
           >
             [{lang === 'vi' ? 'MỞ KHÓA VIP' : 'UNLOCK VIP'}]
           </Link>
@@ -251,8 +257,8 @@ export default function WorldAtlasPage() {
           isFullscreen ? 'fixed inset-0 z-50 flex flex-col bg-canvas p-3' : 'space-y-2'
         }
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-subheader px-4 py-2 font-mono text-xs">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-border-strong bg-subheader px-4 py-2 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-bold text-ink-primary">
               [{lang === 'vi' ? 'LỚP HIỂN THỊ RADAR' : 'RADAR LAYERS'}]:
             </span>
@@ -264,21 +270,28 @@ export default function WorldAtlasPage() {
                 key: 'waystones',
                 label: `WAYSTONES (${filteredWaystones.filter((w) => w.coordinates).length})`,
               },
-            ].map((toggle) => (
-              <label
-                key={toggle.key}
-                className="flex cursor-pointer items-center gap-1.5 border border-border-strong bg-surface px-2.5 py-1 font-bold"
-              >
-                <input
-                  type="checkbox"
-                  checked={showLayers[toggle.key]}
-                  onChange={(e) =>
-                    setShowLayers((prev) => ({ ...prev, [toggle.key]: e.target.checked }))
-                  }
-                />
-                <span>{toggle.label}</span>
-              </label>
-            ))}
+            ].map((toggle) => {
+              const active = showLayers[toggle.key];
+              return (
+                <label
+                  key={toggle.key}
+                  className={`flex cursor-pointer select-none items-center gap-1.5 rounded-none border px-2.5 py-1 font-bold transition-colors duration-150 ${
+                    active
+                      ? 'border-border-strong bg-surface text-ink-primary hover:bg-canvas'
+                      : 'border-border-subtle bg-canvas/70 text-ink-secondary hover:border-border-strong'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={active}
+                    onChange={(e) =>
+                      setShowLayers((prev) => ({ ...prev, [toggle.key]: e.target.checked }))
+                    }
+                  />
+                  <span>{toggle.label}</span>
+                </label>
+              );
+            })}
           </div>
 
           <span className="text-[11px] text-ink-secondary">
@@ -303,7 +316,10 @@ export default function WorldAtlasPage() {
           />
 
           {selectedEntity && (
-            <div className="mt-3 lg:absolute lg:top-24 lg:right-3 lg:mt-0 lg:w-88 lg:max-h-[calc(100%-115px)] lg:overflow-y-auto">
+            <div
+              key={inspectorKey}
+              className="animate-fade-slide-up mt-3 lg:absolute lg:top-24 lg:right-3 lg:mt-0 lg:w-88 lg:max-h-[calc(100%-115px)] lg:overflow-y-auto"
+            >
               <WorldInspectorPanel
                 entity={selectedEntity}
                 allTerritories={allTerritoriesForInspector}
@@ -347,7 +363,7 @@ export default function WorldAtlasPage() {
             key={tab.key}
             type="button"
             onClick={() => setActiveTab(tab.key)}
-            className={`border-x border-t border-border-strong px-3.5 py-2 font-bold ${
+            className={`cursor-pointer rounded-none border-x border-t border-border-strong px-3.5 py-2 font-bold transition-colors duration-150 ${
               activeTab === tab.key
                 ? 'bg-ink-primary text-white'
                 : 'bg-surface text-ink-primary hover:bg-subheader'
@@ -359,49 +375,51 @@ export default function WorldAtlasPage() {
       </div>
 
       {/* Nội dung từng Tab đã tách module */}
-      {activeTab === 'ZONES' && (
-        <WorldZonesTab
-          zones={filteredZones}
-          loading={zonesLoading}
-          onLocateOnMap={handleLocateOnMap}
-          lang={lang}
-        />
-      )}
+      <div key={activeTab} className="animate-fade-slide-up">
+        {activeTab === 'ZONES' && (
+          <WorldZonesTab
+            zones={filteredZones}
+            loading={zonesLoading}
+            onLocateOnMap={handleLocateOnMap}
+            lang={lang}
+          />
+        )}
 
-      {activeTab === 'DENS' && (
-        <WorldDensTab
-          dens={filteredDens}
-          loading={densLoading}
-          onLocateOnMap={handleLocateOnMap}
-          lang={lang}
-        />
-      )}
+        {activeTab === 'DENS' && (
+          <WorldDensTab
+            dens={filteredDens}
+            loading={densLoading}
+            onLocateOnMap={handleLocateOnMap}
+            lang={lang}
+          />
+        )}
 
-      {activeTab === 'ECOSYSTEMS' && (
-        <WorldEcosystemsTab
-          ecosystems={allEcosystems}
-          loading={ecosystemsLoading}
-          lang={lang}
-        />
-      )}
+        {activeTab === 'ECOSYSTEMS' && (
+          <WorldEcosystemsTab
+            ecosystems={allEcosystems}
+            loading={ecosystemsLoading}
+            lang={lang}
+          />
+        )}
 
-      {activeTab === 'WAYSTONES' && (
-        <WorldWaystonesTab
-          waystones={allWaystones}
-          loading={waystonesLoading}
-          onLocateOnMap={handleLocateOnMap}
-          lang={lang}
-        />
-      )}
+        {activeTab === 'WAYSTONES' && (
+          <WorldWaystonesTab
+            waystones={allWaystones}
+            loading={waystonesLoading}
+            onLocateOnMap={handleLocateOnMap}
+            lang={lang}
+          />
+        )}
 
-      {activeTab === 'SAFEZONES' && (
-        <WorldSafezonesTab
-          safezones={filteredSafezones}
-          loading={safezonesLoading}
-          onLocateOnMap={handleLocateOnMap}
-          lang={lang}
-        />
-      )}
+        {activeTab === 'SAFEZONES' && (
+          <WorldSafezonesTab
+            safezones={filteredSafezones}
+            loading={safezonesLoading}
+            onLocateOnMap={handleLocateOnMap}
+            lang={lang}
+          />
+        )}
+      </div>
     </div>
   );
 }

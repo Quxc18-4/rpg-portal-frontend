@@ -17,7 +17,7 @@ export default function WorldTableToolbar({
   return (
     <div className="space-y-2">
       {/* Thanh lọc & sắp xếp */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-subheader px-3 py-2 font-mono text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-border-strong bg-subheader px-3 py-2 font-mono text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
@@ -27,14 +27,14 @@ export default function WorldTableToolbar({
               searchPlaceholder ||
               (lang === 'vi' ? 'Tìm theo tên, cấp độ, tọa độ...' : 'Search name, level, coords...')
             }
-            className="w-56 border border-border-strong bg-surface px-2.5 py-1 text-xs text-ink-primary placeholder:text-ink-secondary"
+            className="w-56 rounded-none border border-border-strong bg-surface px-2.5 py-1 text-xs text-ink-primary outline-none transition-colors duration-150 placeholder:text-ink-secondary focus:border-accent-emerald"
           />
 
           {townOptions.length > 1 && onTownChange && (
             <select
               value={selectedTown}
               onChange={(e) => onTownChange(e.target.value)}
-              className="border border-border-strong bg-surface px-2.5 py-1 font-bold text-ink-primary"
+              className="cursor-pointer rounded-none border border-border-strong bg-surface px-2.5 py-1 font-bold text-ink-primary outline-none transition-colors duration-150 focus:border-accent-emerald"
             >
               <option value="ALL">
                 {lang === 'vi' ? 'TẤT CẢ THÀNH CHÍNH' : 'ALL MAIN TOWNS'}
@@ -53,7 +53,7 @@ export default function WorldTableToolbar({
             <select
               value={sortMode}
               onChange={(e) => onSortChange(e.target.value)}
-              className="border border-border-strong bg-surface px-2.5 py-1 font-bold text-ink-primary"
+              className="cursor-pointer rounded-none border border-border-strong bg-surface px-2.5 py-1 font-bold text-ink-primary outline-none transition-colors duration-150 focus:border-accent-emerald"
             >
               {sortOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -63,7 +63,7 @@ export default function WorldTableToolbar({
             </select>
           )}
 
-          <span className="border border-border-strong bg-canvas px-2.5 py-1 font-bold text-ink-primary tabular-nums">
+          <span className="rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-bold text-ink-primary tabular-nums">
             {totalItems} {lang === 'vi' ? 'MỤC' : 'ITEMS'}
           </span>
         </div>
@@ -71,7 +71,7 @@ export default function WorldTableToolbar({
 
       {/* Thanh phân trang */}
       {totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-canvas px-3 py-1.5 font-mono text-xs tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-border-strong bg-canvas px-3 py-1.5 font-mono text-xs tabular-nums">
           <span className="text-ink-secondary">
             {lang === 'vi'
               ? `Trang ${currentPage} / ${totalPages}`
@@ -83,7 +83,7 @@ export default function WorldTableToolbar({
               type="button"
               disabled={currentPage <= 1}
               onClick={() => onPageChange(1)}
-              className="border border-border-strong bg-surface px-2 py-0.5 font-bold hover:bg-subheader disabled:opacity-40"
+              className="cursor-pointer rounded-none border border-border-strong bg-surface px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-subheader disabled:cursor-not-allowed disabled:opacity-40"
             >
               [&lt;&lt;]
             </button>
@@ -91,7 +91,7 @@ export default function WorldTableToolbar({
               type="button"
               disabled={currentPage <= 1}
               onClick={() => onPageChange(currentPage - 1)}
-              className="border border-border-strong bg-surface px-2.5 py-0.5 font-bold hover:bg-subheader disabled:opacity-40"
+              className="cursor-pointer rounded-none border border-border-strong bg-surface px-2.5 py-0.5 font-bold transition-colors duration-150 hover:bg-subheader disabled:cursor-not-allowed disabled:opacity-40"
             >
               [{lang === 'vi' ? 'TRƯỚC' : 'PREV'}]
             </button>
@@ -99,7 +99,7 @@ export default function WorldTableToolbar({
               type="button"
               disabled={currentPage >= totalPages}
               onClick={() => onPageChange(currentPage + 1)}
-              className="border border-border-strong bg-surface px-2.5 py-0.5 font-bold hover:bg-subheader disabled:opacity-40"
+              className="cursor-pointer rounded-none border border-border-strong bg-surface px-2.5 py-0.5 font-bold transition-colors duration-150 hover:bg-subheader disabled:cursor-not-allowed disabled:opacity-40"
             >
               [{lang === 'vi' ? 'SAU' : 'NEXT'}]
             </button>
@@ -107,7 +107,7 @@ export default function WorldTableToolbar({
               type="button"
               disabled={currentPage >= totalPages}
               onClick={() => onPageChange(totalPages)}
-              className="border border-border-strong bg-surface px-2 py-0.5 font-bold hover:bg-subheader disabled:opacity-40"
+              className="cursor-pointer rounded-none border border-border-strong bg-surface px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-subheader disabled:cursor-not-allowed disabled:opacity-40"
             >
               [&gt;&gt;]
             </button>

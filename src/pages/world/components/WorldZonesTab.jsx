@@ -125,6 +125,7 @@ export default function WorldZonesTab({
         const isDead = row.state === 'DEAD_ZONE';
         const currentKills = getKilledCount(row);
         const targetKills = getStageTarget(row);
+        const pct = Math.min(100, Math.round((currentKills / Math.max(1, targetKills)) * 100));
         const respawnMs = row.deadRemainingMs ?? row.respawnRemainingMs ?? row.remainingMs;
 
         return (
@@ -133,15 +134,27 @@ export default function WorldZonesTab({
               label={isDead ? 'DEAD_ZONE (15m)' : `${row.state} // STAGE ${row.growthStage}`}
               variant={isDead ? 'neutral' : row.growthStage >= 4 ? 'crimson' : 'amber'}
             />
-            <div className="text-[11px] text-ink-secondary">
-              {isDead
-                ? respawnMs
+            {isDead ? (
+              <div className="text-[11px] text-ink-secondary">
+                {respawnMs
                   ? `${lang === 'vi' ? 'Tan biến sau' : 'Despawns in'}: ${formatCountdown(respawnMs)}`
                   : lang === 'vi'
                   ? 'Đang tái tạo...'
-                  : 'Regenerating...'
-                : `${currentKills} / ${targetKills}`}
-            </div>
+                  : 'Regenerating...'}
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <div className="text-[11px] text-ink-secondary">
+                  {currentKills} / {targetKills}
+                </div>
+                <div className="h-1.5 w-24 rounded-none border border-border-strong bg-canvas">
+                  <div
+                    className="h-full bg-accent-crimson transition-[width] duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         );
       },
@@ -164,7 +177,7 @@ export default function WorldZonesTab({
         <button
           type="button"
           onClick={() => onLocateOnMap(row, 'ZONE')}
-          className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold hover:bg-subheader"
+          className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold transition-colors duration-150 hover:bg-ink-primary hover:text-white"
         >
           [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
         </button>

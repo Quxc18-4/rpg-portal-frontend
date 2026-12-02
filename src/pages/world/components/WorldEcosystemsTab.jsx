@@ -46,7 +46,7 @@ export default function WorldEcosystemsTab({
 
   if (loading) {
     return (
-      <div className="border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
+      <div className="rounded-none border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
         [LOADING MONSTER ECOSYSTEMS...]
       </div>
     );
@@ -90,18 +90,21 @@ export default function WorldEcosystemsTab({
       />
 
       {paginatedRows.length === 0 ? (
-        <div className="border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
+        <div className="rounded-none border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
           [NO ECOSYSTEM RECORDS]
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 font-mono text-xs tabular-nums">
+        <div className="animate-fade-slide-up grid gap-4 font-mono text-xs tabular-nums md:grid-cols-2 lg:grid-cols-3">
           {paginatedRows.map((eco) => {
             const speciesEntries = Object.entries(eco.populations || {});
+            const totalPop = Math.max(0, Number(eco.totalPopulation || 0));
             return (
               <div
                 key={eco.id}
-                className={`flex flex-col justify-between border-2 bg-surface p-4 ${
-                  eco.isExtinct ? 'border-accent-crimson' : 'border-border-strong'
+                className={`flex flex-col justify-between rounded-none border-2 bg-surface p-4 transition-colors duration-150 ${
+                  eco.isExtinct
+                    ? 'border-accent-crimson'
+                    : 'border-border-strong hover:border-accent-emerald'
                 }`}
               >
                 <div className="space-y-3">
@@ -116,7 +119,7 @@ export default function WorldEcosystemsTab({
                   </div>
 
                   {eco.isExtinct && (
-                    <div className="border border-accent-crimson bg-canvas p-2.5 text-[11px] text-accent-crimson">
+                    <div className="rounded-none border border-accent-crimson bg-canvas p-2.5 text-[11px] text-accent-crimson">
                       <strong>[CẢNH BÁO BOSS THẾ GIỚI]:</strong>{' '}
                       {lang === 'vi'
                         ? 'Họ quái đã bị săn cạn, kích hoạt Boss Thế Giới! Quân số đặt lại sau khi hạ Boss.'
@@ -130,24 +133,40 @@ export default function WorldEcosystemsTab({
                     </div>
                   )}
 
-                  <div className="space-y-1.5">
-                    {speciesEntries.map(([speciesId, count]) => (
-                      <div
-                        key={speciesId}
-                        className="flex items-center justify-between border-b border-border-subtle/60 pb-1 last:border-b-0"
-                      >
-                        <span className="text-ink-primary">
-                          {getMobLocalizedName(speciesId, lang)}
-                        </span>
-                        <strong
-                          className={
-                            Number(count) <= 0 ? 'text-accent-crimson' : 'text-ink-primary'
-                          }
+                  <div className="space-y-2">
+                    {speciesEntries.map(([speciesId, count]) => {
+                      const numCount = Math.max(0, Number(count || 0));
+                      const sharePct =
+                        totalPop > 0 ? Math.min(100, Math.round((numCount / totalPop) * 100)) : 0;
+
+                      return (
+                        <div
+                          key={speciesId}
+                          className="space-y-1 border-b border-border-subtle/60 pb-1.5 last:border-b-0"
                         >
-                          {Number(count || 0).toLocaleString('vi-VN')}
-                        </strong>
-                      </div>
-                    ))}
+                          <div className="flex items-center justify-between">
+                            <span className="text-ink-primary">
+                              {getMobLocalizedName(speciesId, lang)}
+                            </span>
+                            <strong
+                              className={
+                                numCount <= 0 ? 'text-accent-crimson' : 'text-ink-primary'
+                              }
+                            >
+                              {numCount.toLocaleString('vi-VN')}
+                            </strong>
+                          </div>
+                          <div className="h-1 w-full rounded-none bg-canvas">
+                            <div
+                              className={`h-full transition-[width] duration-300 ${
+                                numCount <= 0 ? 'bg-accent-crimson' : 'bg-accent-emerald'
+                              }`}
+                              style={{ width: `${sharePct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -158,7 +177,7 @@ export default function WorldEcosystemsTab({
                   <span
                     className={eco.isExtinct ? 'text-accent-crimson' : 'text-accent-emerald'}
                   >
-                    {Number(eco.totalPopulation || 0).toLocaleString('vi-VN')}
+                    {totalPop.toLocaleString('vi-VN')}
                   </span>
                 </div>
               </div>

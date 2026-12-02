@@ -113,7 +113,7 @@ export default function WorldDensTab({
         <button
           type="button"
           onClick={() => onLocateOnMap(row, 'DEN')}
-          className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold hover:bg-subheader"
+          className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2.5 py-1 font-mono text-[11px] font-bold transition-colors duration-150 hover:bg-ink-primary hover:text-white"
         >
           [{lang === 'vi' ? 'BẢN ĐỒ' : 'MAP'}]
         </button>

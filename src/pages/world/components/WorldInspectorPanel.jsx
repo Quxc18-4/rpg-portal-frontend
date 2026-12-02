@@ -114,7 +114,7 @@ export default function WorldInspectorPanel({
   );
 
   return (
-    <div className="rounded-none border-2 border-border-strong bg-surface/95 p-4 font-mono text-xs shadow-lg backdrop-blur-xs tabular-nums">
+    <div className="rounded-none border-2 border-border-strong bg-surface/95 p-4 font-mono text-xs backdrop-blur-xs tabular-nums">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 border-b border-border-strong pb-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -146,7 +146,7 @@ export default function WorldInspectorPanel({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-none border border-border-strong bg-canvas px-2 py-0.5 text-[10px] font-bold transition-colors duration-150 hover:bg-subheader"
+            className="cursor-pointer rounded-none border border-border-strong bg-canvas px-2 py-0.5 text-[10px] font-bold transition-colors duration-150 hover:bg-ink-primary hover:text-white"
           >
             [X]
           </button>
@@ -176,7 +176,11 @@ export default function WorldInspectorPanel({
               <button
                 type="button"
                 onClick={() => handleCopyCoords(coords)}
-                className="rounded-none border border-border-strong bg-surface px-2 py-0.5 text-[10px] font-bold transition-colors duration-150 hover:bg-subheader"
+                className={`cursor-pointer rounded-none border border-border-strong px-2 py-0.5 text-[10px] font-bold transition-colors duration-150 ${
+                  copied
+                    ? 'bg-accent-emerald text-white'
+                    : 'bg-surface text-ink-primary hover:bg-subheader'
+                }`}
               >
                 {copied ? '[COPIED]' : '[COPY]'}
               </button>
@@ -307,7 +311,7 @@ export default function WorldInspectorPanel({
         )}
 
         {overriddenBy.length > 0 && (
-          <div className="space-y-1 border-2 border-accent-crimson bg-canvas p-2.5 text-[11px]">
+          <div className="space-y-1 rounded-none border-2 border-accent-crimson bg-canvas p-2.5 text-[11px]">
             <div className="font-bold text-accent-crimson">
               {lang === 'vi'
                 ? '[BỊ GHI ĐÈ // CHẶN SPAWN QUÁI]:'
@@ -322,7 +326,7 @@ export default function WorldInspectorPanel({
         )}
 
         {suppressing.length > 0 && (
-          <div className="space-y-1 border border-accent-emerald bg-canvas p-2.5 text-[11px]">
+          <div className="space-y-1 rounded-none border border-accent-emerald bg-canvas p-2.5 text-[11px]">
             <div className="font-bold text-accent-emerald">
               {lang === 'vi'
                 ? '[ĐANG ÁP CHẾ / GHI ĐÈ LÊN]:'
