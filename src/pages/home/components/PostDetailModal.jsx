@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { resolveMediaUrl } from '../../../api/services/content.api';
 import { formatDateTime } from '../../../utils/date.util';
@@ -7,12 +8,20 @@ export default function PostDetailModal({ post, onClose }) {
   const { lang } = useLanguage();
 
   useEffect(() => {
-    if (!post) return;
+    if (!post) return undefined;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [post, onClose]);
 
   if (!post) return null;
@@ -20,7 +29,7 @@ export default function PostDetailModal({ post, onClose }) {
   const coverSrc = resolveMediaUrl(post.coverImage);
   const category = (post.category || 'UPDATE').toUpperCase();
 
-  return (
+  return createPortal(
     <div
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
@@ -81,6 +90,7 @@ export default function PostDetailModal({ post, onClose }) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

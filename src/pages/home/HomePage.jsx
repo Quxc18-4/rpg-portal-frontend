@@ -30,6 +30,7 @@ export default function HomePage() {
   const [classesReloadKey, setClassesReloadKey] = useState(0);
   const [postsReloadKey, setPostsReloadKey] = useState(0);
 
+  const [isDispatchArchiveOpen, setIsDispatchArchiveOpen] = useState(false);
   const [selectedPost, setSelectedPost] = useState(null);
   const [editingClass, setEditingClass] = useState(null);
   const [creatingClass, setCreatingClass] = useState(false);
@@ -102,6 +103,11 @@ export default function HomePage() {
     setPostsReloadKey((prev) => prev + 1);
   };
 
+  const handleToggleDispatchArchive = (nextOpen) => {
+    setIsDispatchArchiveOpen(nextOpen);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleConfirmDeletePost = async () => {
     if (!deletingPost) return;
     const postId = deletingPost._id || deletingPost.id;
@@ -122,27 +128,37 @@ export default function HomePage() {
   const latestPatch = posts[0]?.versionTag || classes[0]?.versionTag || 'Patch 1.0';
   const isClassModalOpen = creatingClass || Boolean(editingClass);
   const isPostModalOpen = creatingPost || Boolean(editingPost);
+  const hasAnyModalOpen =
+    Boolean(selectedPost) || isClassModalOpen || isPostModalOpen || Boolean(deletingPost);
 
   return (
     <div className="space-y-8">
-      <HeroBannerSection
-        featuredBannerUrl={featuredBannerUrl}
-        classCount={classes.length || 7}
-        latestPatch={latestPatch}
-      />
+      {/* Ẩn Hero Header & Class Showcase khi đang mở trang Nhật ký cập nhật */}
+      {!isDispatchArchiveOpen && (
+        <>
+          <HeroBannerSection
+            featuredBannerUrl={featuredBannerUrl}
+            classCount={classes.length || 7}
+            latestPatch={latestPatch}
+          />
 
-      <ClassShowcaseSection
-        classes={classes}
-        loading={loadingClasses}
-        isAdmin={isAdmin}
-        onOpenCreateClass={() => setCreatingClass(true)}
-        onOpenEditClass={(cls) => setEditingClass(cls)}
-      />
+          <ClassShowcaseSection
+            classes={classes}
+            loading={loadingClasses}
+            isAdmin={isAdmin}
+            onOpenCreateClass={() => setCreatingClass(true)}
+            onOpenEditClass={(cls) => setEditingClass(cls)}
+          />
+        </>
+      )}
 
       <UpdateFeedSection
         posts={posts}
         loading={loadingPosts}
         isAdmin={isAdmin}
+        isOpen={isDispatchArchiveOpen}
+        hasActiveModal={hasAnyModalOpen}
+        onToggleOpen={handleToggleDispatchArchive}
         onSelectPost={(post) => setSelectedPost(post)}
         onOpenCreatePost={() => setCreatingPost(true)}
         onOpenEditPost={(post) => setEditingPost(post)}

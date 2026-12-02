@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { contentApi, resolveMediaUrl } from '../../../api/services/content.api';
 import { useLanguage } from '../../../hooks/useLanguage';
 
@@ -40,11 +41,18 @@ export default function PostComposerModal({ initialPost = null, onClose, onSaved
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && !submitting) onClose?.();
     };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [onClose, submitting]);
 
   const updateField = (field, value) => {
@@ -124,7 +132,7 @@ export default function PostComposerModal({ initialPost = null, onClose, onSaved
 
   const coverPreviewUrl = resolveMediaUrl(form.coverImage);
 
-  return (
+  return createPortal(
     <div
       onClick={() => {
         if (!submitting) onClose?.();
@@ -360,6 +368,7 @@ export default function PostComposerModal({ initialPost = null, onClose, onSaved
           </button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body
   );
 }

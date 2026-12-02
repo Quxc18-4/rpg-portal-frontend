@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { contentApi, resolveMediaUrl } from '../../../api/services/content.api';
 import { useLanguage } from '../../../hooks/useLanguage';
 
@@ -142,11 +143,18 @@ export default function ClassEditorModal({ initialClass = null, onClose, onSaved
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && !submitting) onClose?.();
     };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [onClose, submitting]);
 
   const safeSkillIdx = form.skills[selectedSkillIdx] ? selectedSkillIdx : 0;
@@ -403,7 +411,7 @@ export default function ClassEditorModal({ initialClass = null, onClose, onSaved
     );
   };
 
-  return (
+  return createPortal(
     <div
       onClick={() => {
         if (!submitting) onClose?.();
@@ -1161,6 +1169,7 @@ export default function ClassEditorModal({ initialClass = null, onClose, onSaved
           </button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body
   );
 }
