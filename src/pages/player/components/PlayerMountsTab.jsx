@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { playerApi } from '../../../api/services/player.api';
 import { useAsyncData } from '../../../hooks/useAsyncData';
 import ChestGrid from '../../../components/rpg/ChestGrid';
+import MinecraftText from '../../../components/rpg/MinecraftText';
 import DataTable from '../../../components/ui/DataTable';
 import StatusTag from '../../../components/ui/StatusTag';
 
@@ -35,10 +36,11 @@ export default function PlayerMountsTab({ lang }) {
         <button
           type="button"
           onClick={() => setSelectedMountSlot(row.slot)}
-          className="text-left font-mono text-xs hover:text-accent-emerald"
+          className="text-left font-mono text-xs transition-colors hover:text-accent-emerald"
         >
           <div className="font-bold text-ink-primary">
-            #{row.slot} — {row.customName || row.type || 'MOUNT'}
+            #{row.slot} —{' '}
+            <MinecraftText text={row.customName || row.type || 'MOUNT'} defaultColor="#E7E5E4" />
           </div>
           {row.customName && row.type && (
             <div className="text-[11px] text-ink-secondary">{row.type}</div>
@@ -72,17 +74,21 @@ export default function PlayerMountsTab({ lang }) {
   ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="animate-fade-slide-up grid gap-4 lg:grid-cols-12 lg:items-start">
       <div className="space-y-3 border border-border-strong bg-surface p-4 lg:col-span-5">
         <div className="border-b border-border-subtle pb-2 font-mono text-xs font-bold uppercase text-ink-primary">
           [SADDLEBAG // {lang === 'vi' ? 'KHO YÊN THÚ CƯỠI' : 'MOUNT STORAGE'}]
         </div>
 
         {activeMount ? (
-          <div className="space-y-3">
+          <div key={activeMount.slot} className="animate-fade-slide-up space-y-3">
             <div className="border border-border-subtle bg-canvas p-3 font-mono text-xs">
               <div className="font-bold text-ink-primary">
-                SLOT #{activeMount.slot} — {activeMount.customName || activeMount.type}
+                SLOT #{activeMount.slot} —{' '}
+                <MinecraftText
+                  text={activeMount.customName || activeMount.type}
+                  defaultColor="#E7E5E4"
+                />
               </div>
               <div className="mt-1 text-ink-secondary tabular-nums">
                 SPD T{activeMount.tiers?.speed ?? 0} // JMP T{activeMount.tiers?.jump ?? 0} // DUR

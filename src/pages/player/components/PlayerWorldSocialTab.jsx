@@ -44,7 +44,7 @@ export default function PlayerWorldSocialTab({ lang }) {
       render: (row) => {
         const shortId = row.waystoneId ? String(row.waystoneId).slice(0, 8).toUpperCase() : 'UNKNOWN';
         const displayName =
-        row.customName && row.customName.trim() !== ''
+          row.customName && row.customName.trim() !== ''
             ? row.customName
             : `WAYSTONE #${shortId}`;
         const worldText = row.coordinates?.world
@@ -135,7 +135,7 @@ export default function PlayerWorldSocialTab({ lang }) {
   ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="animate-fade-slide-up grid gap-4 lg:grid-cols-12 lg:items-start">
       <div className="space-y-3 lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
           <span className="font-bold uppercase text-ink-primary">

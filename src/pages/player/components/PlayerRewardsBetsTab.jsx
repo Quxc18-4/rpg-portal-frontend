@@ -5,6 +5,23 @@ import CurrencyDisplay from '../../../components/rpg/CurrencyDisplay';
 import DataTable from '../../../components/ui/DataTable';
 import StatusTag from '../../../components/ui/StatusTag';
 
+function formatKitCooldown(remainingMs, lang) {
+  const ms = Number(remainingMs || 0);
+  const oneYearMs = 365 * 24 * 60 * 60 * 1000;
+  if (ms > oneYearMs) {
+    return lang === 'vi' ? 'Đã nhận (Quà 1 lần)' : 'Claimed (One-time)';
+  }
+  const totalMins = Math.max(1, Math.ceil(ms / 60000));
+  if (totalMins < 60) {
+    return lang === 'vi' ? `Còn ${totalMins} phút` : `${totalMins}m cooldown`;
+  }
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  return lang === 'vi'
+    ? `Còn ${hours}g ${mins > 0 ? `${mins}p` : ''}`.trim()
+    : `${hours}h ${mins > 0 ? `${mins}m` : ''} cooldown`.trim();
+}
+
 export default function PlayerRewardsBetsTab({ lang }) {
   const { data: rewardsData, loading: rewardsLoading } = useAsyncData(async () => {
     try {
@@ -31,7 +48,6 @@ export default function PlayerRewardsBetsTab({ lang }) {
         type: 'BOUNTY REWARD',
         title: bounty.zoneName || bounty.bountyId,
         detail: `+${Number(bounty.reputation || 0).toLocaleString()} REP`,
-        coins: bounty.coins,
         status: 'UNCLAIMED',
       });
     }
@@ -44,8 +60,7 @@ export default function PlayerRewardsBetsTab({ lang }) {
           ? lang === 'vi'
             ? 'Sẵn sàng nhận trong game'
             : 'Ready to claim in-game'
-          : `${Math.ceil(Number(kit.remainingMs || 0) / 60000)}m cooldown`,
-        coins: null,
+          : formatKitCooldown(kit.remainingMs, lang),
         status: kit.canClaim ? 'AVAILABLE' : 'COOLDOWN',
       });
     }
@@ -53,44 +68,6 @@ export default function PlayerRewardsBetsTab({ lang }) {
   })();
 
   const betsList = Array.isArray(betsData?.items) ? betsData.items : [];
-
-  const rewardColumns = [
-    {
-      key: 'title',
-      header: lang === 'vi' ? 'PHẦN THƯỞNG' : 'REWARD',
-      render: (row) => (
-        <div className="font-mono text-xs">
-          <div className="text-[10px] font-bold text-ink-secondary">{row.type}</div>
-          <div className="font-bold text-ink-primary">{row.title}</div>
-          <div className="text-[11px] text-ink-secondary">{row.detail}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'coins',
-      header: lang === 'vi' ? 'TIỀN THƯỞNG' : 'COINS',
-      align: 'right',
-      render: (row) =>
-        row.coins ? (
-          <CurrencyDisplay currency={row.coins} compact />
-        ) : (
-          <span className="font-mono text-xs text-ink-secondary">—</span>
-        ),
-    },
-    {
-      key: 'status',
-      header: lang === 'vi' ? 'TRẠNG THÁI' : 'STATUS',
-      align: 'right',
-      render: (row) => (
-        <StatusTag
-          label={row.status}
-          variant={
-            row.status === 'UNCLAIMED' || row.status === 'AVAILABLE' ? 'emerald' : 'neutral'
-          }
-        />
-      ),
-    },
-  ];
 
   const betColumns = [
     {
@@ -152,7 +129,7 @@ export default function PlayerRewardsBetsTab({ lang }) {
   ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="animate-fade-slide-up grid gap-4 lg:grid-cols-12 lg:items-start">
       <div className="space-y-3 lg:col-span-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
           <span className="font-bold uppercase text-ink-primary">
@@ -165,12 +142,44 @@ export default function PlayerRewardsBetsTab({ lang }) {
             </span>
           )}
         </div>
-        <DataTable
-          columns={rewardColumns}
-          rows={rewardRows}
-          rowKey="id"
-          loading={rewardsLoading}
-        />
+
+        {rewardsLoading ? (
+          <div className="border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
+            [{lang === 'vi' ? 'ĐANG TẢI HÒM THƯỞNG...' : 'LOADING REWARDS...'}]
+          </div>
+        ) : rewardRows.length === 0 ? (
+          <div className="border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
+            [{lang === 'vi' ? 'KHÔNG CÓ PHẦN THƯỞNG KHẢ DỤNG' : 'NO REWARDS AVAILABLE'}]
+          </div>
+        ) : (
+          <div className="divide-y divide-border-subtle border border-border-strong bg-surface">
+            {rewardRows.map((row) => (
+              <div
+                key={row.id}
+                className="flex items-center justify-between gap-3 px-4 py-3 font-mono text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase text-ink-secondary">
+                    {row.type}
+                  </div>
+                  <div className="truncate font-bold text-ink-primary">{row.title}</div>
+                  <div className="mt-0.5 text-[11px] text-ink-secondary">{row.detail}</div>
+                </div>
+
+                <div className="shrink-0">
+                  <StatusTag
+                    label={row.status}
+                    variant={
+                      row.status === 'UNCLAIMED' || row.status === 'AVAILABLE'
+                        ? 'emerald'
+                        : 'neutral'
+                    }
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="space-y-3 lg:col-span-7">

@@ -145,7 +145,7 @@ export default function PlayerProgressionTab({ lang }) {
   ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="animate-fade-slide-up grid gap-4 lg:grid-cols-12 lg:items-start">
       <div className="space-y-3 border border-border-strong bg-surface p-4 lg:col-span-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2 font-mono text-xs">
           <span className="font-bold uppercase text-ink-primary">
@@ -180,7 +180,7 @@ export default function PlayerProgressionTab({ lang }) {
                 <div className="mt-1.5 border border-border-strong bg-surface p-0.5">
                   <div
                     style={{ width: `${prof.progressPercent}%` }}
-                    className="h-1.5 bg-accent-emerald"
+                    className="h-1.5 bg-accent-emerald transition-[width] duration-300"
                   />
                 </div>
 

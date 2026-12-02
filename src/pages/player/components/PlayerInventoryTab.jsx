@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { playerApi } from '../../../api/services/player.api';
 import { useAsyncData } from '../../../hooks/useAsyncData';
 import ChestGrid from '../../../components/rpg/ChestGrid';
 import ItemSlotCell from '../../../components/rpg/ItemSlotCell';
+import MinecraftText from '../../../components/rpg/MinecraftText';
+import {
+  getRawItemLore,
+  getRawItemName,
+  resolveItemClassification,
+} from '../../../utils/minecraftItem.util';
 
 const MAIN_INVENTORY_SLOTS = Array.from({ length: 27 }, (_, i) => i + 9);
 const HOTBAR_SLOTS = Array.from({ length: 9 }, (_, i) => i);
@@ -21,8 +27,11 @@ const OFFHAND_SLOT_DEF = {
 };
 
 export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
-  const [inspectedItem, setInspectedItem] = useState(null);
+  const [inspectedState, setInspectedState] = useState(null);
   const [expandedBags, setExpandedBags] = useState({});
+
+  const containerRef = useRef(null);
+  const leftPanelRef = useRef(null);
 
   const { data: invPayload, loading: invLoading } = useAsyncData(
     async () => {
@@ -34,6 +43,64 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
     },
     [activeSlotNumber]
   );
+
+  useEffect(() => {
+    if (invLoading) return undefined;
+    let rafId = null;
+
+    const updatePosition = () => {
+      rafId = null;
+      const container = containerRef.current;
+      const panel = leftPanelRef.current;
+      if (!container || !panel) return;
+
+      if (window.innerWidth < 1024) {
+        panel.style.transform = '';
+        return;
+      }
+
+      const containerRect = container.getBoundingClientRect();
+      const containerHeight = container.offsetHeight;
+      const panelHeight = panel.offsetHeight;
+      const maxOffset = Math.max(0, containerHeight - panelHeight);
+
+      if (maxOffset <= 0) {
+        panel.style.transform = '';
+        return;
+      }
+
+      const topMargin = 84;
+      const bottomMargin = 20;
+      const anchorTop = Math.min(topMargin, window.innerHeight - panelHeight - bottomMargin);
+      const rawOffset = anchorTop - containerRect.top;
+      const clampedOffset = Math.max(0, Math.min(rawOffset, maxOffset));
+
+      panel.style.transform = clampedOffset > 0 ? `translate3d(0, ${clampedOffset}px, 0)` : '';
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updatePosition);
+    };
+
+    scheduleUpdate();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(scheduleUpdate);
+      if (containerRef.current) ro.observe(containerRef.current);
+      if (leftPanelRef.current) ro.observe(leftPanelRef.current);
+    }
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      if (ro) ro.disconnect();
+    };
+  }, [invLoading]);
 
   if (invLoading) {
     return (
@@ -54,12 +121,14 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
 
   const armorGroup = ARMOR_ONLY_SLOTS.map((def) => ({
     key: def.key,
+    selectKey: `armor:${def.slot}`,
     label: def.label[lang],
     item: vanillaSlotMap.get(def.slot) || null,
   }));
 
   const offhandEntry = {
     key: OFFHAND_SLOT_DEF.key,
+    selectKey: `offhand:${OFFHAND_SLOT_DEF.slot}`,
     label: OFFHAND_SLOT_DEF.label[lang],
     item: vanillaSlotMap.get(OFFHAND_SLOT_DEF.slot) || null,
   };
@@ -69,6 +138,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
     const tItem = trinketsBySlot.get(slotIdx) || trinketsList[slotIdx] || null;
     return {
       key: `trinket_${slotIdx}`,
+      selectKey: `trinket:${slotIdx}`,
       label: tItem?.tags?.trinket_type
         ? String(tItem.tags.trinket_type).toUpperCase()
         : `TRINKET #${slotIdx + 1}`,
@@ -99,10 +169,20 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
     setExpandedBags(next);
   };
 
+  const inspectedItem = inspectedState?.item || null;
+  const selectedKey = inspectedState?.key || null;
+  const inspectedTier = inspectedItem
+    ? resolveItemClassification(inspectedItem, { forceEquipment: inspectedState.forceEquipment })
+    : null;
+  const inspectedLore = inspectedItem ? getRawItemLore(inspectedItem) : [];
+
   return (
-    <div className="animate-fade-slide-up grid gap-4 lg:grid-cols-12 lg:items-start">
-      {/* Cột trái: 3 Category Trang bị tách bạch + Item Inspector */}
-      <div className="space-y-4 border border-border-strong bg-surface p-4 lg:col-span-5">
+    <div ref={containerRef} className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      {/* Cột trái: Tự động trượt theo tầm mắt khi cuộn túi đồ bên phải */}
+      <div
+        ref={leftPanelRef}
+        className="space-y-4 border border-border-strong bg-surface p-4 will-change-transform lg:col-span-5"
+      >
         {/* Category 1: Giáp Trụ */}
         <div className="space-y-2">
           <div className="border-b border-border-subtle pb-1.5 font-mono text-xs font-bold uppercase text-ink-primary">
@@ -110,11 +190,18 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             {armorGroup.map((eq) => {
-              const isSelected = eq.item && inspectedItem === eq.item;
+              const isSelected = Boolean(eq.item && selectedKey === eq.selectKey);
               return (
                 <div
                   key={eq.key}
-                  onClick={() => eq.item && setInspectedItem(eq.item)}
+                  onClick={() =>
+                    eq.item &&
+                    setInspectedState({
+                      item: eq.item,
+                      forceEquipment: true,
+                      key: eq.selectKey,
+                    })
+                  }
                   className={`flex items-center gap-2.5 border p-2 transition-colors ${
                     eq.item
                       ? isSelected
@@ -126,14 +213,29 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                   <ItemSlotCell
                     item={eq.item}
                     size="md"
-                    onClick={(it) => it && setInspectedItem(it)}
+                    forceEquipment
+                    onClick={(it) =>
+                      it &&
+                      setInspectedState({
+                        item: it,
+                        forceEquipment: true,
+                        key: eq.selectKey,
+                      })
+                    }
                   />
                   <div className="min-w-0">
                     <div className="font-mono text-[10px] font-bold text-ink-secondary">
                       {eq.label}
                     </div>
                     <div className="truncate text-xs font-semibold text-ink-primary">
-                      {eq.item?.displayName || eq.item?.type || '—'}
+                      {eq.item ? (
+                        <MinecraftText
+                          text={getRawItemName(eq.item)}
+                          defaultColor="#E7E5E4"
+                        />
+                      ) : (
+                        '—'
+                      )}
                     </div>
                   </div>
                 </div>
@@ -148,10 +250,17 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
             [02 // {lang === 'vi' ? 'TRANG BỊ TAY PHỤ' : 'OFF-HAND SLOT'}]
           </div>
           <div
-            onClick={() => offhandEntry.item && setInspectedItem(offhandEntry.item)}
+            onClick={() =>
+              offhandEntry.item &&
+              setInspectedState({
+                item: offhandEntry.item,
+                forceEquipment: true,
+                key: offhandEntry.selectKey,
+              })
+            }
             className={`flex items-center gap-2.5 border p-2 transition-colors ${
               offhandEntry.item
-                ? inspectedItem === offhandEntry.item
+                ? selectedKey === offhandEntry.selectKey
                   ? 'cursor-pointer border-amber-500 bg-[#231D16]'
                   : 'cursor-pointer border-border-subtle bg-canvas hover:border-amber-600/70'
                 : 'border-border-subtle bg-canvas/60'
@@ -160,14 +269,29 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
             <ItemSlotCell
               item={offhandEntry.item}
               size="md"
-              onClick={(it) => it && setInspectedItem(it)}
+              forceEquipment
+              onClick={(it) =>
+                it &&
+                setInspectedState({
+                  item: it,
+                  forceEquipment: true,
+                  key: offhandEntry.selectKey,
+                })
+              }
             />
             <div className="min-w-0">
               <div className="font-mono text-[10px] font-bold text-ink-secondary">
                 {offhandEntry.label}
               </div>
               <div className="truncate text-xs font-semibold text-ink-primary">
-                {offhandEntry.item?.displayName || offhandEntry.item?.type || '—'}
+                {offhandEntry.item ? (
+                  <MinecraftText
+                    text={getRawItemName(offhandEntry.item)}
+                    defaultColor="#E7E5E4"
+                  />
+                ) : (
+                  '—'
+                )}
               </div>
             </div>
           </div>
@@ -180,11 +304,18 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             {trinketGroup.map((eq) => {
-              const isSelected = eq.item && inspectedItem === eq.item;
+              const isSelected = Boolean(eq.item && selectedKey === eq.selectKey);
               return (
                 <div
                   key={eq.key}
-                  onClick={() => eq.item && setInspectedItem(eq.item)}
+                  onClick={() =>
+                    eq.item &&
+                    setInspectedState({
+                      item: eq.item,
+                      forceEquipment: true,
+                      key: eq.selectKey,
+                    })
+                  }
                   className={`flex items-center gap-2.5 border p-2 transition-colors ${
                     eq.item
                       ? isSelected
@@ -196,14 +327,29 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                   <ItemSlotCell
                     item={eq.item}
                     size="md"
-                    onClick={(it) => it && setInspectedItem(it)}
+                    forceEquipment
+                    onClick={(it) =>
+                      it &&
+                      setInspectedState({
+                        item: it,
+                        forceEquipment: true,
+                        key: eq.selectKey,
+                      })
+                    }
                   />
                   <div className="min-w-0">
                     <div className="font-mono text-[10px] font-bold text-ink-secondary">
                       {eq.label}
                     </div>
                     <div className="truncate text-xs font-semibold text-ink-primary">
-                      {eq.item?.displayName || eq.item?.type || '—'}
+                      {eq.item ? (
+                        <MinecraftText
+                          text={getRawItemName(eq.item)}
+                          defaultColor="#E7E5E4"
+                        />
+                      ) : (
+                        '—'
+                      )}
                     </div>
                   </div>
                 </div>
@@ -212,7 +358,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
           </div>
         </div>
 
-        {/* Item Inspector chuẩn Guild Armory */}
+        {/* Item Inspector */}
         <div className="space-y-2 border-t border-border-subtle pt-3">
           <div className="flex items-center justify-between font-mono text-xs">
             <span className="font-bold uppercase text-amber-400">
@@ -221,7 +367,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
             {inspectedItem && (
               <button
                 type="button"
-                onClick={() => setInspectedItem(null)}
+                onClick={() => setInspectedState(null)}
                 className="border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary hover:text-ink-primary"
               >
                 [CLEAR]
@@ -229,30 +375,46 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
             )}
           </div>
 
-          {inspectedItem ? (
+          {inspectedItem && inspectedTier ? (
             <div
-              key={`${inspectedItem.type}-${inspectedItem.displayName}-${inspectedItem.slot}`}
-              className="animate-fade-slide-up space-y-2 border border-amber-600/70 bg-canvas p-3.5 font-mono text-xs"
+              key={selectedKey || `${inspectedItem.type}-${inspectedItem.slot}`}
+              style={{ borderColor: inspectedTier.borderColor }}
+              className="animate-fade-slide-up space-y-2 border-2 bg-canvas p-3.5 font-mono text-xs"
             >
-              <div className="border-b border-border-subtle pb-2">
-                <div className="font-sans text-sm font-bold text-amber-200">
-                  {inspectedItem.displayName || inspectedItem.type}{' '}
-                  {(inspectedItem.amount ?? 1) > 1 ? `x${inspectedItem.amount}` : ''}
+              <div className="flex items-start justify-between gap-2 border-b border-border-subtle pb-2">
+                <div className="min-w-0 font-sans text-sm font-bold">
+                  <MinecraftText
+                    text={getRawItemName(inspectedItem)}
+                    defaultColor={inspectedTier.textColor}
+                  />
+                  {(inspectedItem.amount ?? 1) > 1 && (
+                    <span className="ml-1.5 font-mono text-xs text-amber-400">
+                      x{inspectedItem.amount}
+                    </span>
+                  )}
                 </div>
-                {inspectedItem.type && (
-                  <div className="mt-0.5 text-[10px] text-emerald-400">
-                    ID: {inspectedItem.type}
-                  </div>
-                )}
+
+                <span
+                  style={{
+                    backgroundColor: inspectedTier.badgeBg,
+                    color: inspectedTier.badgeText,
+                    borderColor: inspectedTier.borderColor,
+                  }}
+                  className="shrink-0 border px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                >
+                  {inspectedTier.label}
+                </span>
               </div>
 
-              <div className="max-h-64 space-y-1 overflow-y-auto text-[11px] leading-relaxed text-stone-300">
-                {Array.isArray(inspectedItem.lore) && inspectedItem.lore.length > 0 ? (
-                  inspectedItem.lore.map((line, i) =>
-                    !line || line.trim() === '' ? (
+              <div className="space-y-1 text-[11px] leading-relaxed">
+                {inspectedLore.length > 0 ? (
+                  inspectedLore.map((line, i) =>
+                    !line || String(line).trim() === '' ? (
                       <div key={i} className="h-1.5" />
                     ) : (
-                      <div key={i}>{line}</div>
+                      <div key={i}>
+                        <MinecraftText text={line} defaultColor="#D6D3D1" />
+                      </div>
                     )
                   )
                 ) : (
@@ -270,7 +432,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
         </div>
       </div>
 
-      {/* Cột phải: Túi đồ chính + Hotbar + EnderChest + Ba lô thu gọn mượt */}
+      {/* Cột phải: Túi đồ chính + Hotbar + EnderChest + Ba lô */}
       <div className="space-y-4 border border-border-strong bg-surface p-4 lg:col-span-7">
         <div className="border-b border-border-subtle pb-2 font-mono text-xs font-bold uppercase text-ink-primary">
           [PLAYER STORAGE // {lang === 'vi' ? 'TÚI ĐỒ CÁ NHÂN' : 'INVENTORY & HOTBAR'}]
@@ -278,32 +440,41 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
 
         <div className="space-y-3 overflow-x-auto">
           <ChestGrid
+            gridId="main"
             title={lang === 'vi' ? 'TÚI ĐỒ CHÍNH (27 Ô)' : 'MAIN INVENTORY (27 SLOTS)'}
             items={vanillaInventory}
             slotIndices={MAIN_INVENTORY_SLOTS}
             mode="slot"
-            selectedSlot={inspectedItem?.slot}
-            onSelectItem={(it) => it && setInspectedItem(it)}
+            selectedKey={selectedKey}
+            onSelectItem={(it, _slot, cellKey) =>
+              it && setInspectedState({ item: it, key: cellKey })
+            }
           />
           <ChestGrid
+            gridId="hotbar"
             title={lang === 'vi' ? 'THANH PHÍM TẮT (9 Ô)' : 'HOTBAR (9 SLOTS)'}
             items={vanillaInventory}
             slotIndices={HOTBAR_SLOTS}
             mode="slot"
-            selectedSlot={inspectedItem?.slot}
-            onSelectItem={(it) => it && setInspectedItem(it)}
+            selectedKey={selectedKey}
+            onSelectItem={(it, _slot, cellKey) =>
+              it && setInspectedState({ item: it, key: cellKey })
+            }
           />
         </div>
 
         {enderChestItems.length > 0 && (
           <div className="overflow-x-auto border-t border-border-subtle pt-3">
             <ChestGrid
+              gridId="ender"
               title="ENDER CHEST (27 SLOTS)"
               items={enderChestItems}
               totalSlots={27}
               mode="slot"
-              selectedSlot={inspectedItem?.slot}
-              onSelectItem={(it) => it && setInspectedItem(it)}
+              selectedKey={selectedKey}
+              onSelectItem={(it, _slot, cellKey) =>
+                it && setInspectedState({ item: it, key: cellKey })
+              }
             />
           </div>
         )}
@@ -350,7 +521,9 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                         <span className="font-bold text-accent-emerald">
                           {opened ? '[-]' : '[+]'}
                         </span>
-                        <span className="font-bold text-ink-primary">{bag.bagName}</span>
+                        <span className="font-bold text-ink-primary">
+                          <MinecraftText text={bag.bagName} defaultColor="#E7E5E4" />
+                        </span>
                         <span className="text-[11px] text-ink-secondary">
                           ({bag.parentLocation} #{bag.locatedAtSlot})
                         </span>
@@ -364,11 +537,14 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                       <div className="guild-collapse-inner">
                         <div className="overflow-x-auto border-t border-border-subtle bg-surface p-2.5">
                           <ChestGrid
+                            gridId={`bag_${bag.bagUuid}`}
                             items={bag.items || []}
                             totalSlots={cap}
                             mode="slot"
-                            selectedSlot={inspectedItem?.slot}
-                            onSelectItem={(it) => it && setInspectedItem(it)}
+                            selectedKey={selectedKey}
+                            onSelectItem={(it, _slot, cellKey) =>
+                              it && setInspectedState({ item: it, key: cellKey })
+                            }
                           />
                         </div>
                       </div>

@@ -2,14 +2,17 @@ import ItemSlotCell from './ItemSlotCell';
 import { useLanguage } from '../../hooks/useLanguage';
 
 export default function ChestGrid({
+  gridId = 'grid',
   title,
   items = [],
   totalSlots = 27,
   slotIndices = null,
   mode = 'slot',
   selectedSlot = null,
+  selectedKey = null,
   onSelectItem,
   showEmptyIndices = false,
+  forceEquipment,
 }) {
   const { lang } = useLanguage();
 
@@ -41,30 +44,42 @@ export default function ChestGrid({
     }));
   })();
 
+  const filledCount = slots.filter((s) => s.item !== null).length;
+
   return (
-    <div className="inline-block max-w-full border border-[#3A322A] bg-[#141210] p-2.5 sm:p-3">
+    <div className="block w-full border border-[#3A322A] bg-[#141210] p-2.5 sm:p-3">
       {title && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#2A241E] pb-1.5 font-mono text-[11px] font-bold text-stone-300">
           <span className="truncate uppercase text-amber-100">{title}</span>
           <span className="shrink-0 text-stone-400 tabular-nums">
-            [{items.length}/{effectiveTotal} {lang === 'vi' ? 'Ô' : 'SLOTS'}]
+            [{filledCount}/{effectiveTotal} {lang === 'vi' ? 'Ô' : 'SLOTS'}]
           </span>
         </div>
       )}
 
       <div className="overflow-x-auto">
-        <div className="grid w-max grid-cols-9 gap-1">
-          {slots.map(({ index, item }) => (
-            <ItemSlotCell
-              key={index}
-              item={item}
-              size="responsive"
-              slotIndex={index}
-              showSlotIndex={showEmptyIndices}
-              selected={item !== null && selectedSlot === index}
-              onClick={onSelectItem}
-            />
-          ))}
+        <div className="grid w-full min-w-[318px] grid-cols-9 gap-1 sm:gap-1.5">
+          {slots.map(({ index, item }) => {
+            const cellKey = `${gridId}:${index}`;
+            const isSelected =
+              item !== null &&
+              (selectedKey !== null ? selectedKey === cellKey : selectedSlot === index);
+
+            return (
+              <ItemSlotCell
+                key={cellKey}
+                item={item}
+                size="fluid"
+                slotIndex={index}
+                showSlotIndex={showEmptyIndices}
+                selected={isSelected}
+                forceEquipment={forceEquipment}
+                onClick={(clickedItem, clickedSlot) =>
+                  onSelectItem?.(clickedItem, clickedSlot, cellKey)
+                }
+              />
+            );
+          })}
         </div>
       </div>
     </div>

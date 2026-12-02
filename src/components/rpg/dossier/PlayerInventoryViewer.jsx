@@ -1,7 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ChestGrid from '../ChestGrid';
 import ItemSlotCell from '../ItemSlotCell';
+import MinecraftText from '../MinecraftText';
 import StatusTag from '../../ui/StatusTag';
+import {
+  getRawItemLore,
+  getRawItemName,
+  resolveItemClassification,
+} from '../../../utils/minecraftItem.util';
 
 const MAIN_INVENTORY_SLOTS = Array.from({ length: 27 }, (_, i) => i + 9);
 const HOTBAR_SLOTS = Array.from({ length: 9 }, (_, i) => i);
@@ -27,18 +33,88 @@ function unwrapSearchItem(entry) {
   };
 }
 
+function resolveSearchCellKey(m) {
+  if (m.bagUuid) return `bag_${m.bagUuid}:${m.slot}`;
+  if (String(m.source || '').includes('ENDER')) return `ender:${m.slot}`;
+  const slotNum = Number(m.slot);
+  if (slotNum === 40) return 'offhand:40';
+  if (slotNum >= 36 && slotNum <= 39) return `armor:${slotNum}`;
+  if (slotNum >= 0 && slotNum < 9) return `hotbar:${slotNum}`;
+  return `main:${slotNum}`;
+}
+
 export default function PlayerInventoryViewer({
   inventory = {},
   activeSlot = 1,
   onSearch,
   lang = 'vi',
 }) {
-  const [inspectedItem, setInspectedItem] = useState(null);
+  const [inspectedState, setInspectedState] = useState(null);
   const [showEnderChest, setShowEnderChest] = useState(false);
   const [openBackpacks, setOpenBackpacks] = useState({});
   const [keyword, setKeyword] = useState('');
   const [searchResults, setSearchResults] = useState(null);
   const [searching, setSearching] = useState(false);
+
+  const containerRef = useRef(null);
+  const leftPanelRef = useRef(null);
+
+  useEffect(() => {
+    let rafId = null;
+
+    const updatePosition = () => {
+      rafId = null;
+      const container = containerRef.current;
+      const panel = leftPanelRef.current;
+      if (!container || !panel) return;
+
+      if (window.innerWidth < 1024) {
+        panel.style.transform = '';
+        return;
+      }
+
+      const containerRect = container.getBoundingClientRect();
+      const containerHeight = container.offsetHeight;
+      const panelHeight = panel.offsetHeight;
+      const maxOffset = Math.max(0, containerHeight - panelHeight);
+
+      if (maxOffset <= 0) {
+        panel.style.transform = '';
+        return;
+      }
+
+      const topMargin = 84;
+      const bottomMargin = 20;
+      const anchorTop = Math.min(topMargin, window.innerHeight - panelHeight - bottomMargin);
+      const rawOffset = anchorTop - containerRect.top;
+      const clampedOffset = Math.max(0, Math.min(rawOffset, maxOffset));
+
+      panel.style.transform = clampedOffset > 0 ? `translate3d(0, ${clampedOffset}px, 0)` : '';
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updatePosition);
+    };
+
+    scheduleUpdate();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(scheduleUpdate);
+      if (containerRef.current) ro.observe(containerRef.current);
+      if (leftPanelRef.current) ro.observe(leftPanelRef.current);
+    }
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      if (ro) ro.disconnect();
+    };
+  }, []);
 
   const vanillaInventory = Array.isArray(inventory.vanillaInventory)
     ? inventory.vanillaInventory
@@ -75,8 +151,15 @@ export default function PlayerInventoryViewer({
     }
   };
 
+  const inspectedItem = inspectedState?.item || null;
+  const selectedKey = inspectedState?.key || null;
+  const inspectedTier = inspectedItem
+    ? resolveItemClassification(inspectedItem, { forceEquipment: inspectedState.forceEquipment })
+    : null;
+  const inspectedLore = inspectedItem ? getRawItemLore(inspectedItem) : [];
+
   return (
-    <div className="animate-fade-slide-up space-y-4">
+    <div className="space-y-4">
       {/* Thanh tiêu đề + Quét vật phẩm xuyên túi */}
       <div className="flex flex-col gap-2.5 border border-border-strong bg-surface px-4 py-3 font-mono text-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
@@ -128,17 +211,22 @@ export default function PlayerInventoryViewer({
           <div className="max-h-60 space-y-1.5 overflow-y-auto">
             {(searchResults.items || []).map((rawMatch, idx) => {
               const m = unwrapSearchItem(rawMatch);
+              const matchCellKey = resolveSearchCellKey(m);
               return (
                 <div
                   key={idx}
                   className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-1.5 text-[11px]"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <ItemSlotCell item={m} size="sm" onClick={() => setInspectedItem(m)} />
+                    <ItemSlotCell
+                      item={m}
+                      size="sm"
+                      onClick={() => setInspectedState({ item: m, key: matchCellKey })}
+                    />
                     <button
                       type="button"
                       onClick={() => {
-                        setInspectedItem(m);
+                        setInspectedState({ item: m, key: matchCellKey });
                         if (m.bagUuid) {
                           setOpenBackpacks((prev) => ({ ...prev, [m.bagUuid]: true }));
                         }
@@ -148,7 +236,7 @@ export default function PlayerInventoryViewer({
                       }}
                       className="truncate text-left font-sans text-xs font-bold text-ink-primary hover:text-amber-400"
                     >
-                      {m.displayName || m.type || 'ITEM'}{' '}
+                      <MinecraftText text={getRawItemName(m)} defaultColor="#E7E5E4" />{' '}
                       <span className="font-mono text-amber-400">x{m.amount ?? 1}</span>
                     </button>
                   </div>
@@ -170,9 +258,12 @@ export default function PlayerInventoryViewer({
       )}
 
       {/* BỐ CỤC 2 CỘT CHUẨN GUILD ARMORY */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+      <div ref={containerRef} className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
         {/* CỘT TRÁI (5 CỘT): GIÁP TRỤ + TAY PHỤ + TRANG SỨC + ITEM INSPECTOR */}
-        <div className="space-y-4 border border-border-strong bg-surface p-4 lg:col-span-5">
+        <div
+          ref={leftPanelRef}
+          className="space-y-4 border border-border-strong bg-surface p-4 will-change-transform lg:col-span-5"
+        >
           {/* 01. Giáp trụ đang mặc */}
           <div className="space-y-2.5">
             <div className="font-mono text-xs font-bold uppercase text-ink-primary">
@@ -181,11 +272,19 @@ export default function PlayerInventoryViewer({
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {ARMOR_SLOTS.map((eq) => {
                 const eqItem = slotItemMap.get(eq.slot) || null;
-                const isSelected = eqItem && inspectedItem === eqItem;
+                const selectKey = `armor:${eq.slot}`;
+                const isSelected = Boolean(eqItem && selectedKey === selectKey);
                 return (
                   <div
                     key={eq.slot}
-                    onClick={() => eqItem && setInspectedItem(eqItem)}
+                    onClick={() =>
+                      eqItem &&
+                      setInspectedState({
+                        item: eqItem,
+                        forceEquipment: true,
+                        key: selectKey,
+                      })
+                    }
                     className={`flex items-center gap-2.5 border p-2 transition-colors ${
                       eqItem
                         ? isSelected
@@ -194,13 +293,20 @@ export default function PlayerInventoryViewer({
                         : 'border-border-subtle bg-canvas/60'
                     }`}
                   >
-                    <ItemSlotCell item={eqItem} size="md" />
+                    <ItemSlotCell item={eqItem} size="md" forceEquipment />
                     <div className="min-w-0 flex-1">
                       <div className="font-mono text-[10px] font-bold uppercase text-ink-secondary">
                         {lang === 'vi' ? eq.labelVi : eq.labelEn}
                       </div>
                       <div className="truncate text-xs font-bold text-ink-primary">
-                        {eqItem ? eqItem.displayName || eqItem.type : '—'}
+                        {eqItem ? (
+                          <MinecraftText
+                            text={getRawItemName(eqItem)}
+                            defaultColor="#E7E5E4"
+                          />
+                        ) : (
+                          '—'
+                        )}
                       </div>
                     </div>
                   </div>
@@ -215,22 +321,36 @@ export default function PlayerInventoryViewer({
               [02 // {lang === 'vi' ? 'TRANG BỊ TAY PHỤ' : 'OFFHAND SLOT'}]
             </div>
             <div
-              onClick={() => offhandItem && setInspectedItem(offhandItem)}
+              onClick={() =>
+                offhandItem &&
+                setInspectedState({
+                  item: offhandItem,
+                  forceEquipment: true,
+                  key: 'offhand:40',
+                })
+              }
               className={`flex items-center gap-3 border p-2.5 transition-colors ${
                 offhandItem
-                  ? inspectedItem === offhandItem
+                  ? selectedKey === 'offhand:40'
                     ? 'cursor-pointer border-amber-500 bg-[#231D16]'
                     : 'cursor-pointer border-border-subtle bg-canvas hover:border-amber-600/70'
                   : 'border-border-subtle bg-canvas/60'
               }`}
             >
-              <ItemSlotCell item={offhandItem} size="md" />
+              <ItemSlotCell item={offhandItem} size="md" forceEquipment />
               <div className="min-w-0 flex-1">
                 <div className="font-mono text-[10px] font-bold uppercase text-ink-secondary">
                   {lang === 'vi' ? 'TAY PHỤ' : 'OFFHAND'}
                 </div>
                 <div className="truncate text-xs font-bold text-ink-primary">
-                  {offhandItem ? offhandItem.displayName || offhandItem.type : '—'}
+                  {offhandItem ? (
+                    <MinecraftText
+                      text={getRawItemName(offhandItem)}
+                      defaultColor="#E7E5E4"
+                    />
+                  ) : (
+                    '—'
+                  )}
                 </div>
               </div>
             </div>
@@ -245,11 +365,31 @@ export default function PlayerInventoryViewer({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {trinkets.map((tr, tIdx) => {
                   const tItem = tr.item || tr;
-                  const isSel = tItem && inspectedItem === tItem;
+                  const selectKey = `trinket:${tIdx}`;
+                  const isSel = Boolean(tItem && selectedKey === selectKey);
+                  const cmd = Number(tItem?.customModelData ?? tItem?.tags?.customModelData ?? 0);
+                  const trinketSlotLabel =
+                    tr.slotName ||
+                    tItem?.tags?.trinket_type ||
+                    (cmd === 1001
+                      ? 'RING'
+                      : cmd === 1101
+                      ? 'NECKLACE'
+                      : cmd === 1201
+                      ? 'BRACELET'
+                      : `TRINKET #${tIdx + 1}`);
+
                   return (
                     <div
                       key={tr.slot ?? tIdx}
-                      onClick={() => tItem && setInspectedItem(tItem)}
+                      onClick={() =>
+                        tItem &&
+                        setInspectedState({
+                          item: tItem,
+                          forceEquipment: true,
+                          key: selectKey,
+                        })
+                      }
                       className={`flex items-center gap-2.5 border p-2 transition-colors ${
                         tItem
                           ? isSel
@@ -258,13 +398,20 @@ export default function PlayerInventoryViewer({
                           : 'border-border-subtle bg-canvas/60'
                       }`}
                     >
-                      <ItemSlotCell item={tItem} size="md" />
+                      <ItemSlotCell item={tItem} size="md" forceEquipment />
                       <div className="min-w-0 flex-1">
                         <div className="font-mono text-[10px] font-bold uppercase text-ink-secondary">
-                          {tr.slotName || tr.type || 'RELIC'}
+                          {trinketSlotLabel}
                         </div>
                         <div className="truncate text-xs font-bold text-ink-primary">
-                          {tItem ? tItem.displayName || tItem.type : '—'}
+                          {tItem ? (
+                            <MinecraftText
+                              text={getRawItemName(tItem)}
+                              defaultColor="#E7E5E4"
+                            />
+                          ) : (
+                            '—'
+                          )}
                         </div>
                       </div>
                     </div>
@@ -283,7 +430,7 @@ export default function PlayerInventoryViewer({
               {inspectedItem && (
                 <button
                   type="button"
-                  onClick={() => setInspectedItem(null)}
+                  onClick={() => setInspectedState(null)}
                   className="border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary hover:text-ink-primary"
                 >
                   [CLEAR]
@@ -291,7 +438,7 @@ export default function PlayerInventoryViewer({
               )}
             </div>
 
-            {!inspectedItem ? (
+            {!inspectedItem || !inspectedTier ? (
               <div className="border border-border-subtle bg-canvas p-3.5 font-mono text-xs text-ink-secondary">
                 {lang === 'vi'
                   ? 'Bấm vào bất kỳ ô trang bị hoặc vật phẩm nào để xem chỉ số chi tiết.'
@@ -299,28 +446,44 @@ export default function PlayerInventoryViewer({
               </div>
             ) : (
               <div
-                key={`${inspectedItem.type}-${inspectedItem.displayName}-${inspectedItem.slot}`}
-                className="animate-fade-slide-up space-y-2 border border-amber-600/70 bg-canvas p-3.5 font-mono text-xs"
+                key={selectedKey || `${inspectedItem.type}-${inspectedItem.slot}`}
+                style={{ borderColor: inspectedTier.borderColor }}
+                className="animate-fade-slide-up space-y-2 border-2 bg-canvas p-3.5 font-mono text-xs"
               >
                 <div className="flex items-start justify-between gap-2 border-b border-border-subtle pb-2">
-                  <div>
-                    <div className="font-sans text-sm font-bold text-amber-200">
-                      {inspectedItem.displayName || inspectedItem.type}{' '}
-                      {(inspectedItem.amount ?? 1) > 1 ? `x${inspectedItem.amount}` : ''}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-emerald-400">
-                      ID: {inspectedItem.type || 'UNKNOWN'}
-                    </div>
+                  <div className="min-w-0 font-sans text-sm font-bold">
+                    <MinecraftText
+                      text={getRawItemName(inspectedItem)}
+                      defaultColor={inspectedTier.textColor}
+                    />
+                    {(inspectedItem.amount ?? 1) > 1 && (
+                      <span className="ml-1.5 font-mono text-xs text-amber-400">
+                        x{inspectedItem.amount}
+                      </span>
+                    )}
                   </div>
+
+                  <span
+                    style={{
+                      backgroundColor: inspectedTier.badgeBg,
+                      color: inspectedTier.badgeText,
+                      borderColor: inspectedTier.borderColor,
+                    }}
+                    className="shrink-0 border px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                  >
+                    {inspectedTier.label}
+                  </span>
                 </div>
 
-                <div className="max-h-64 space-y-1 overflow-y-auto text-[11px] leading-relaxed text-stone-300">
-                  {Array.isArray(inspectedItem.lore) && inspectedItem.lore.length > 0 ? (
-                    inspectedItem.lore.map((line, i) =>
-                      !line || line.trim() === '' ? (
+                <div className="space-y-1 text-[11px] leading-relaxed">
+                  {inspectedLore.length > 0 ? (
+                    inspectedLore.map((line, i) =>
+                      !line || String(line).trim() === '' ? (
                         <div key={i} className="h-1.5" />
                       ) : (
-                        <div key={i}>{line}</div>
+                        <div key={i}>
+                          <MinecraftText text={line} defaultColor="#D6D3D1" />
+                        </div>
                       )
                     )
                   ) : (
@@ -340,20 +503,26 @@ export default function PlayerInventoryViewer({
 
           <div className="space-y-3 overflow-x-auto">
             <ChestGrid
+              gridId="main"
               title={lang === 'vi' ? 'TÚI ĐỒ CHÍNH (27 Ô)' : 'MAIN INVENTORY (27 SLOTS)'}
               items={vanillaInventory}
               slotIndices={MAIN_INVENTORY_SLOTS}
               mode="slot"
-              selectedSlot={inspectedItem?.slot}
-              onSelectItem={(it) => it && setInspectedItem(it)}
+              selectedKey={selectedKey}
+              onSelectItem={(it, _slot, cellKey) =>
+                it && setInspectedState({ item: it, key: cellKey })
+              }
             />
             <ChestGrid
+              gridId="hotbar"
               title={lang === 'vi' ? 'THANH PHÍM TẮT (9 Ô)' : 'HOTBAR (9 SLOTS)'}
               items={vanillaInventory}
               slotIndices={HOTBAR_SLOTS}
               mode="slot"
-              selectedSlot={inspectedItem?.slot}
-              onSelectItem={(it) => it && setInspectedItem(it)}
+              selectedKey={selectedKey}
+              onSelectItem={(it, _slot, cellKey) =>
+                it && setInspectedState({ item: it, key: cellKey })
+              }
             />
           </div>
 
@@ -391,11 +560,14 @@ export default function PlayerInventoryViewer({
               <div className="guild-collapse-inner">
                 <div className="mt-3 overflow-x-auto border-t border-border-subtle pt-3">
                   <ChestGrid
+                    gridId="ender"
                     items={enderChest}
                     totalSlots={27}
                     mode="slot"
-                    selectedSlot={inspectedItem?.slot}
-                    onSelectItem={(it) => it && setInspectedItem(it)}
+                    selectedKey={selectedKey}
+                    onSelectItem={(it, _slot, cellKey) =>
+                      it && setInspectedState({ item: it, key: cellKey })
+                    }
                   />
                 </div>
               </div>
@@ -467,7 +639,10 @@ export default function PlayerInventoryViewer({
                             {isOpen ? '[-]' : '[+]'}
                           </span>
                           <strong className="text-ink-primary">
-                            {b.bagName || `Backpack #${idx + 1}`}
+                            <MinecraftText
+                              text={b.bagName || `Backpack #${idx + 1}`}
+                              defaultColor="#E7E5E4"
+                            />
                           </strong>{' '}
                           <span className="text-[11px] text-ink-secondary">
                             ({b.parentLocation || 'INVENTORY'} #{b.locatedAtSlot ?? '?'})
@@ -482,11 +657,14 @@ export default function PlayerInventoryViewer({
                         <div className="guild-collapse-inner">
                           <div className="mt-2.5 overflow-x-auto border-t border-border-subtle pt-2.5">
                             <ChestGrid
+                              gridId={`bag_${bagKey}`}
                               items={bagItems}
                               totalSlots={inferredTotalSlots}
                               mode="slot"
-                              selectedSlot={inspectedItem?.slot}
-                              onSelectItem={(it) => it && setInspectedItem(it)}
+                              selectedKey={selectedKey}
+                              onSelectItem={(it, _slot, cellKey) =>
+                                it && setInspectedState({ item: it, key: cellKey })
+                              }
                             />
                           </div>
                         </div>

@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Link, Navigate, RouterProvider, useRouteError } from 'react-router-dom';
 import AppShell from '../layouts/AppShell';
 import ProtectedRoute from '../layouts/ProtectedRoute';
 import HomePage from '../pages/home/HomePage';
@@ -18,10 +18,43 @@ import PlayerInspectPage from '../pages/operator/PlayerInspectPage';
 import WebshopPage from '../pages/shop/WebshopPage';
 import WorldAtlasPage from '../pages/world/WorldAtlasPage';
 
+function RouteErrorFallback() {
+  const err = useRouteError();
+  const status = err?.status || 404;
+
+  return (
+    <div className="mx-auto my-12 max-w-xl border-2 border-border-strong bg-surface p-6 font-mono text-xs">
+      <div className="font-bold uppercase text-accent-crimson">
+        [ERROR {status} // {status === 404 ? 'ROUTE_NOT_FOUND' : 'NAVIGATION_FAULT'}]
+      </div>
+      <p className="mt-2 font-sans text-sm text-ink-primary">
+        {status === 404
+          ? 'Đường dẫn bạn truy cập không tồn tại hoặc đã được di chuyển.'
+          : err?.statusText || err?.message || 'Đã xảy ra lỗi điều hướng.'}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link
+          to="/"
+          className="border border-border-strong bg-canvas px-3 py-1.5 font-semibold text-ink-primary hover:bg-subheader"
+        >
+          &lt; TRANG CHỦ
+        </Link>
+        <Link
+          to="/dashboard"
+          className="border border-border-strong bg-accent-emerald px-3 py-1.5 font-semibold text-white hover:opacity-95"
+        >
+          HỒ SƠ NHÂN VẬT &gt;
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 const router = createBrowserRouter([
   {
     path: '/',
     element: <AppShell />,
+    errorElement: <RouteErrorFallback />,
     children: [
       { index: true, element: <HomePage /> },
       { path: 'login', element: <LoginPage /> },
@@ -54,6 +87,8 @@ const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
+      { path: 'profile', element: <Navigate to="/dashboard" replace /> },
+      { path: 'profile/me', element: <Navigate to="/dashboard" replace /> },
       {
         path: 'players/:username',
         element: <PublicProfilePage />,
@@ -107,6 +142,7 @@ const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
+      { path: '*', element: <RouteErrorFallback /> },
     ],
   },
 ]);
