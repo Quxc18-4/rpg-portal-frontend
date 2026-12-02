@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { guildApi } from '../../api/services/guild.api';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useLanguage } from '../../hooks/useLanguage';
+import { stripMinecraftColors } from '../../utils/minecraftItem.util';
 import ChestGrid from '../../components/rpg/ChestGrid';
 import CurrencyDisplay from '../../components/rpg/CurrencyDisplay';
 import PlayerBadge from '../../components/rpg/PlayerBadge';
@@ -17,10 +18,14 @@ const GUILD_VAULT_SLOT_INDICES = [
 
 function matchesVaultItem(item, normalizedQuery) {
   if (!item || !normalizedQuery) return true;
-  const name = String(item.displayName || '').toLowerCase();
+  const name = stripMinecraftColors(
+    item.rawDisplayName || item.displayName || ''
+  ).toLowerCase();
   const type = String(item.type || '').toLowerCase();
   const rpgId = String(item.tags?.rpg_item_id || '').toLowerCase();
-  const loreText = Array.isArray(item.lore) ? item.lore.join(' ').toLowerCase() : '';
+  const loreText = Array.isArray(item.lore)
+    ? item.lore.map(stripMinecraftColors).join(' ').toLowerCase()
+    : '';
   return (
     name.includes(normalizedQuery) ||
     type.includes(normalizedQuery) ||
@@ -142,7 +147,7 @@ export default function GuildDetailPage({ isMe = false }) {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="animate-fade-slide-up space-y-4">
       {/* Guild Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 border border-border-strong bg-surface p-4">
         <div>
@@ -163,7 +168,7 @@ export default function GuildDetailPage({ isMe = false }) {
 
         <Link
           to="/guilds"
-          className="border border-border-strong bg-canvas px-3 py-1.5 font-mono text-xs font-semibold text-ink-primary hover:bg-subheader"
+          className="border border-border-strong bg-canvas px-3 py-1.5 font-mono text-xs font-semibold text-ink-primary transition-colors hover:bg-subheader"
         >
           &lt; {lang === 'vi' ? 'DANH SÁCH BANG' : 'GUILD DIRECTORY'}
         </Link>
@@ -215,7 +220,7 @@ export default function GuildDetailPage({ isMe = false }) {
       </div>
 
       {/* Vault & Roster Split */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
         <div className="space-y-3 border border-border-strong bg-surface p-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
             <div className="font-mono text-xs font-bold uppercase text-ink-primary">
@@ -227,7 +232,7 @@ export default function GuildDetailPage({ isMe = false }) {
               value={vaultQuery}
               onChange={(e) => setVaultQuery(e.target.value)}
               placeholder={lang === 'vi' ? 'Lọc vật phẩm trong rương...' : 'Filter vault items...'}
-              className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-xs text-ink-primary outline-none"
+              className="border border-border-strong bg-canvas px-2.5 py-1 font-mono text-xs text-ink-primary outline-none focus:border-amber-500"
             />
           </div>
 
@@ -241,7 +246,7 @@ export default function GuildDetailPage({ isMe = false }) {
                     key={pg}
                     type="button"
                     onClick={() => setVaultPage(pg)}
-                    className={`border border-border-strong px-2.5 py-1 font-semibold tabular-nums ${
+                    className={`border border-border-strong px-2.5 py-1 font-semibold tabular-nums transition-colors duration-150 ${
                       vaultPage === pg
                         ? 'bg-ink-primary text-white'
                         : 'bg-canvas text-ink-primary hover:bg-subheader'
@@ -263,7 +268,7 @@ export default function GuildDetailPage({ isMe = false }) {
               [{lang === 'vi' ? 'ĐANG MỞ RƯƠNG BANG...' : 'OPENING GUILD VAULT...'}]
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div key={`${vaultPage}-${isSearchMode}`} className="animate-fade-slide-up overflow-x-auto">
               <ChestGrid
                 title={
                   isSearchMode

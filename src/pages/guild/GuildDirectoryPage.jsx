@@ -86,7 +86,7 @@ export default function GuildDirectoryPage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="animate-fade-slide-up space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-4">
         <div>
           <div className="font-mono text-xs font-bold uppercase text-accent-emerald">
@@ -100,7 +100,7 @@ export default function GuildDirectoryPage() {
         {isAuthenticated && (
           <Link
             to="/guilds/me"
-            className="border border-border-strong bg-accent-emerald px-3 py-1.5 font-mono text-xs font-bold uppercase text-white hover:opacity-95"
+            className="border border-border-strong bg-accent-emerald px-3 py-1.5 font-mono text-xs font-bold uppercase text-white transition-opacity hover:opacity-95"
           >
             {lang === 'vi' ? 'BANG HỘI CỦA TÔI >' : 'MY GUILD >'}
           </Link>
