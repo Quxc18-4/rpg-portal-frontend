@@ -759,9 +759,11 @@ export default function ClassShowcaseSection({
                 </div>
               </div>
 
-              {/* Cột Phải (9 cột): Định danh + Đánh giá chiến đấu + Khung Lore */}
-              <div className="flex flex-col justify-between gap-4 lg:col-span-9">
-                <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+              {/* Cột Phải (9 cột): Hàng trên (Trái: Tên + Mô tả | Phải: 4 Stats) -> Hàng dưới (3 Ô Chỉ Số) */}
+              <div className="flex flex-col justify-between gap-3.5 lg:col-span-9">
+                {/* HÀNG TRÊN: CỘT TRÁI (TÊN + MÔ TẢ LIỀN MẠCH) & CỘT PHẢI (4 STATS) */}
+                <div className="grid flex-1 grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
+                  {/* Cột con trái (7 cột): Badge + Tên Class + Mô tả ngay sát bên dưới */}
                   <div className="flex flex-col justify-between gap-3 xl:col-span-7">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
@@ -779,42 +781,25 @@ export default function ClassShowcaseSection({
                         </span>
                       </div>
 
-                      <h3 className="mt-2 text-2xl font-extrabold uppercase tracking-tight text-amber-50 sm:text-3xl">
+                      <h3 className="mt-2 text-2xl font-extrabold uppercase tracking-tight text-amber-50 sm:text-4xl">
                         {activeClass.name}
                       </h3>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2.5 font-mono text-xs">
-                      <div className="border-2 border-t-[#373737] border-l-[#373737] border-b-[#78716C] border-r-[#78716C] bg-[#24201C] p-2.5">
-                        <div className="text-[10px] uppercase text-stone-400">
-                          {lang === 'vi' ? 'MÁU TỐI ĐA' : 'MAX HEALTH'}
-                        </div>
-                        <div className="mt-0.5 text-sm font-extrabold text-emerald-400 tabular-nums">
-                          {activeClass.maxHealth ?? 1000} HP
-                        </div>
-                      </div>
-                      <div className="border-2 border-t-[#373737] border-l-[#373737] border-b-[#78716C] border-r-[#78716C] bg-[#24201C] p-2.5">
-                        <div className="text-[10px] uppercase text-stone-400">
-                          {activeClass.resourceType ||
-                            (lang === 'vi' ? 'TÀI NGUYÊN' : 'RESOURCE')}
-                        </div>
-                        <div className="mt-0.5 text-sm font-extrabold text-sky-400 tabular-nums">
-                          {activeClass.maxResource ?? 100}
-                        </div>
-                      </div>
-                      <div className="border-2 border-t-[#373737] border-l-[#373737] border-b-[#78716C] border-r-[#78716C] bg-[#24201C] p-2.5">
-                        <div className="text-[10px] uppercase text-stone-400">
-                          {lang === 'vi' ? 'ĐỘ KHÓ' : 'DIFFICULTY'}
-                        </div>
-                        <div className="mt-0.5 text-sm font-extrabold text-amber-400 tabular-nums">
-                          {renderDifficultyDiamonds(activeClass.difficulty)}
-                        </div>
-                      </div>
+                    {/* Mô tả / Tiểu sử Class lấp khít ngay dưới Tên Class */}
+                    <div
+                      style={{ borderLeftColor: accentColor }}
+                      className="flex w-full flex-1 flex-col justify-center space-y-2 border border-[#332C25] border-l-4 bg-[#12100E]/90 px-4 py-3 text-xs leading-relaxed text-stone-200 whitespace-pre-line transition-colors duration-300 sm:text-sm"
+                    >
+                      {loreParagraphs.map((para, pIdx) => (
+                        <p key={pIdx}>{para}</p>
+                      ))}
                     </div>
                   </div>
 
-                  <div className="flex flex-col justify-center space-y-2.5 border-2 border-[#3A322A] bg-[#141210] p-4 xl:col-span-5">
-                    <div className="flex items-center justify-between border-b border-[#2E2720] pb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                  {/* Cột con phải (5 cột): Khối 4 Stats Đánh Giá Chiến Đấu */}
+                  <div className="flex flex-col justify-center space-y-2 border-2 border-[#3A322A] bg-[#141210] p-3.5 xl:col-span-5">
+                    <div className="flex items-center justify-between border-b border-[#2E2720] pb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-400">
                       <span>
                         {lang === 'vi' ? '[ĐÁNH GIÁ CHIẾN ĐẤU]' : '[COMBAT EVALUATION]'}
                       </span>
@@ -824,13 +809,13 @@ export default function ClassShowcaseSection({
                     </div>
                     {combatBars.map((bar) => (
                       <div key={bar.key} className="space-y-1">
-                        <div className="flex items-center justify-between font-mono text-xs">
+                        <div className="flex items-center justify-between font-mono text-[11px]">
                           <span className="text-stone-300">{bar.label}</span>
                           <span className="font-bold text-amber-100 tabular-nums">
                             {bar.value}%
                           </span>
                         </div>
-                        <div className="h-2.5 w-full border border-[#3A322A] bg-[#1F1B17]">
+                        <div className="h-2 w-full border border-[#3A322A] bg-[#1F1B17]">
                           <div
                             style={{
                               width: `${Math.min(100, Math.max(0, bar.value))}%`,
@@ -844,13 +829,33 @@ export default function ClassShowcaseSection({
                   </div>
                 </div>
 
-                <div
-                  style={{ borderLeftColor: accentColor }}
-                  className="flex min-h-[116px] w-full flex-col justify-center space-y-2 border border-[#332C25] border-l-4 bg-[#12100E]/90 px-4 py-3.5 text-xs leading-relaxed text-stone-200 whitespace-pre-line transition-colors duration-300 sm:text-sm"
-                >
-                  {loreParagraphs.map((para, pIdx) => (
-                    <p key={pIdx}>{para}</p>
-                  ))}
+                {/* HÀNG DƯỚI: 3 Ô CHỈ SỐ (MÁU TỐI ĐA - RESOURCE - ĐỘ KHÓ) */}
+                <div className="grid grid-cols-3 gap-2.5 font-mono text-xs">
+                  <div className="border-2 border-t-[#373737] border-l-[#373737] border-b-[#78716C] border-r-[#78716C] bg-[#24201C] p-2.5">
+                    <div className="text-[10px] uppercase text-stone-400">
+                      {lang === 'vi' ? 'MÁU TỐI ĐA' : 'MAX HEALTH'}
+                    </div>
+                    <div className="mt-0.5 text-sm font-extrabold text-emerald-400 tabular-nums sm:text-base">
+                      {activeClass.maxHealth ?? 1000} HP
+                    </div>
+                  </div>
+                  <div className="border-2 border-t-[#373737] border-l-[#373737] border-b-[#78716C] border-r-[#78716C] bg-[#24201C] p-2.5">
+                    <div className="text-[10px] uppercase text-stone-400">
+                      {activeClass.resourceType ||
+                        (lang === 'vi' ? 'TÀI NGUYÊN' : 'RESOURCE')}
+                    </div>
+                    <div className="mt-0.5 text-sm font-extrabold text-sky-400 tabular-nums sm:text-base">
+                      {activeClass.maxResource ?? 100}
+                    </div>
+                  </div>
+                  <div className="border-2 border-t-[#373737] border-l-[#373737] border-b-[#78716C] border-r-[#78716C] bg-[#24201C] p-2.5">
+                    <div className="text-[10px] uppercase text-stone-400">
+                      {lang === 'vi' ? 'ĐỘ KHÓ' : 'DIFFICULTY'}
+                    </div>
+                    <div className="mt-0.5 text-sm font-extrabold text-amber-400 tabular-nums sm:text-base">
+                      {renderDifficultyDiamonds(activeClass.difficulty)}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
