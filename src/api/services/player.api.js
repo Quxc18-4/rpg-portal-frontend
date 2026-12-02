@@ -52,4 +52,7 @@ export const playerApi = {
   getMyFriends(params = {}) {
     return axiosClient.get('/players/me/friends', { params });
   },
+
+  searchMyInventory: (params) =>
+    apiClient.get('/players/me/inventory/search', { params }),
 };

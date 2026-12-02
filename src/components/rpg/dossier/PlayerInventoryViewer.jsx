@@ -19,14 +19,36 @@ const ARMOR_SLOTS = [
   { slot: 36, labelVi: 'GIÀY GIÁP', labelEn: 'BOOTS' },
 ];
 
+function unwrapSearchResponse(rawRes, fallbackKeyword = '') {
+  const payload = rawRes?.data?.data ?? rawRes?.data ?? rawRes ?? {};
+  return {
+    keyword: payload.keyword ?? fallbackKeyword,
+    totalMatched: Number(payload.totalMatched ?? (Array.isArray(payload.items) ? payload.items.length : 0)),
+    totalQuantity: Number(payload.totalQuantity ?? 0),
+    items: Array.isArray(payload.items) ? payload.items : [],
+  };
+}
+
 function unwrapSearchItem(entry) {
   if (!entry || typeof entry !== 'object') return {};
   const core = entry.item && typeof entry.item === 'object' ? entry.item : entry;
+  const containerType = String(entry.containerType || entry.source || core.source || 'VANILLA').toUpperCase();
+  const slot = entry.slot ?? core.slot;
+  const bagUuid = entry.bagUuid || core.bagUuid || core.tags?.bag_uuid || null;
+  const locationLabel =
+    entry.locationLabel ||
+    (entry.mountName
+      ? `${entry.mountName} (${containerType})`
+      : entry.bagName
+      ? `${entry.bagName} (${containerType}${slot !== undefined ? ` #${slot}` : ''})`
+      : `${containerType}${slot !== undefined ? ` #${slot}` : ''}`);
+
   return {
     ...core,
-    source: entry.source || core.source || 'INVENTORY',
-    slot: entry.slot ?? core.slot,
-    bagUuid: entry.bagUuid || core.bagUuid || null,
+    containerType,
+    locationLabel,
+    slot,
+    bagUuid,
     bagName: entry.bagName || core.bagName || null,
     mountSlot: entry.mountSlot ?? core.mountSlot,
     mountName: entry.mountName || core.mountName || null,
@@ -34,9 +56,11 @@ function unwrapSearchItem(entry) {
 }
 
 function resolveSearchCellKey(m) {
-  if (m.bagUuid) return `bag_${m.bagUuid}:${m.slot}`;
-  if (String(m.source || '').includes('ENDER')) return `ender:${m.slot}`;
+  const container = String(m.containerType || '').toUpperCase();
   const slotNum = Number(m.slot);
+  if (container === 'BACKPACK' && m.bagUuid) return `bag_${m.bagUuid}:${slotNum}`;
+  if (container.includes('ENDER')) return `ender:${slotNum}`;
+  if (container.includes('TRINKET')) return `trinket:${slotNum}`;
   if (slotNum === 40) return 'offhand:40';
   if (slotNum >= 36 && slotNum <= 39) return `armor:${slotNum}`;
   if (slotNum >= 0 && slotNum < 9) return `hotbar:${slotNum}`;
@@ -136,16 +160,17 @@ export default function PlayerInventoryViewer({
 
   const handleSearchSubmit = async (e) => {
     e.preventDefault();
-    if (!onSearch || !keyword.trim()) {
+    const trimmed = keyword.trim();
+    if (!onSearch || !trimmed) {
       setSearchResults(null);
       return;
     }
     setSearching(true);
     try {
-      const res = await onSearch(keyword.trim());
-      setSearchResults(res);
+      const res = await onSearch(trimmed);
+      setSearchResults(unwrapSearchResponse(res, trimmed));
     } catch {
-      setSearchResults({ keyword: keyword.trim(), totalMatched: 0, totalQuantity: 0, items: [] });
+      setSearchResults({ keyword: trimmed, totalMatched: 0, totalQuantity: 0, items: [] });
     } finally {
       setSearching(false);
     }
@@ -196,8 +221,8 @@ export default function PlayerInventoryViewer({
         <div className="animate-fade-slide-up space-y-2 border border-amber-500/70 bg-surface p-3.5 font-mono text-xs">
           <div className="flex items-center justify-between gap-2 font-bold text-amber-300">
             <span className="break-all">
-              [MATCHED: {searchResults.totalMatched ?? 0} SLOTS (x
-              {searchResults.totalQuantity ?? 0}) FOR &quot;{searchResults.keyword}&quot;]
+              [MATCHED: {searchResults.totalMatched} SLOTS (x
+              {searchResults.totalQuantity}) FOR &quot;{searchResults.keyword}&quot;]
             </span>
             <button
               type="button"
@@ -208,52 +233,47 @@ export default function PlayerInventoryViewer({
             </button>
           </div>
 
-          <div className="max-h-60 space-y-1.5 overflow-y-auto">
-            {(searchResults.items || []).map((rawMatch, idx) => {
-              const m = unwrapSearchItem(rawMatch);
-              const matchCellKey = resolveSearchCellKey(m);
-              return (
-                <div
-                  key={idx}
-                  className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-1.5 text-[11px]"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <ItemSlotCell
-                      item={m}
-                      size="sm"
-                      onClick={() => setInspectedState({ item: m, key: matchCellKey })}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setInspectedState({ item: m, key: matchCellKey });
-                        if (m.bagUuid) {
-                          setOpenBackpacks((prev) => ({ ...prev, [m.bagUuid]: true }));
-                        }
-                        if (String(m.source).includes('ENDER')) {
-                          setShowEnderChest(true);
-                        }
-                      }}
-                      className="truncate text-left font-sans text-xs font-bold text-ink-primary hover:text-amber-400"
-                    >
-                      <MinecraftText text={getRawItemName(m)} defaultColor="#E7E5E4" />{' '}
-                      <span className="font-mono text-amber-400">x{m.amount ?? 1}</span>
-                    </button>
+          {searchResults.items.length === 0 ? (
+            <div className="border-t border-border-subtle pt-2 text-[11px] text-ink-secondary">
+              [{lang === 'vi' ? 'KHÔNG TÌM THẤY VẬT PHẨM KHỚP TỪ KHÓA' : 'NO MATCHING ITEMS FOUND'}]
+            </div>
+          ) : (
+            <div className="max-h-64 space-y-1.5 overflow-y-auto">
+              {searchResults.items.map((rawMatch, idx) => {
+                const m = unwrapSearchItem(rawMatch);
+                const matchCellKey = resolveSearchCellKey(m);
+                const handleFocusMatch = () => {
+                  setInspectedState({ item: m, key: matchCellKey });
+                  if (m.containerType === 'BACKPACK' && m.bagUuid) {
+                    setOpenBackpacks((prev) => ({ ...prev, [m.bagUuid]: true }));
+                  }
+                  if (m.containerType.includes('ENDER')) {
+                    setShowEnderChest(true);
+                  }
+                };
+
+                return (
+                  <div
+                    key={`${matchCellKey}_${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-1.5 text-[11px]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <ItemSlotCell item={m} size="sm" onClick={handleFocusMatch} />
+                      <button
+                        type="button"
+                        onClick={handleFocusMatch}
+                        className="truncate text-left font-sans text-xs font-bold text-ink-primary hover:text-amber-400"
+                      >
+                        <MinecraftText text={getRawItemName(m)} defaultColor="#E7E5E4" />{' '}
+                        <span className="font-mono text-amber-400">x{m.amount ?? 1}</span>
+                      </button>
+                    </div>
+                    <StatusTag label={m.locationLabel} variant="emerald" />
                   </div>
-                  <StatusTag
-                    label={
-                      m.mountName
-                        ? `${m.mountName} (${m.source})`
-                        : m.bagName
-                        ? `${m.bagName} (${m.source}${m.slot !== undefined ? ` #${m.slot}` : ''})`
-                        : `${m.source}${m.slot !== undefined ? ` #${m.slot}` : ''}`
-                    }
-                    variant="emerald"
-                  />
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -365,7 +385,7 @@ export default function PlayerInventoryViewer({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {trinkets.map((tr, tIdx) => {
                   const tItem = tr.item || tr;
-                  const selectKey = `trinket:${tIdx}`;
+                  const selectKey = `trinket:${tr.slot ?? tIdx}`;
                   const isSel = Boolean(tItem && selectedKey === selectKey);
                   const cmd = Number(tItem?.customModelData ?? tItem?.tags?.customModelData ?? 0);
                   const trinketSlotLabel =
