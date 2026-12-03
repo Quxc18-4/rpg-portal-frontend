@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getTerritoryRadius } from '../../../utils/worldLocalization.util';
 
-const MIN_ZOOM = 0.08;
+const MIN_ZOOM = 0.02;
 const MAX_ZOOM = 4.0;
 const DEN_SUPPRESSION_RADIUS = 150;
 const DEFAULT_WAYSTONE_RADIUS = 50;
@@ -33,14 +33,22 @@ const STAGE_PALETTE = {
   },
 };
 
+function resolveSquaremapTileZoom(cameraZoom, maxZoom = 3) {
+  let targetZoom = 0;
+  if (cameraZoom >= 0.45) targetZoom = 3;
+  else if (cameraZoom >= 0.22) targetZoom = 2;
+  else if (cameraZoom >= 0.11) targetZoom = 1;
+  return Math.min(maxZoom, Math.max(0, targetZoom));
+}
+
 function getNiceGridStep(zoom) {
   const targetPx = 110;
   const rawBlocks = targetPx / zoom;
-  const steps = [16, 32, 64, 100, 128, 250, 500, 1000, 2000, 5000];
+  const steps = [16, 32, 64, 100, 128, 250, 500, 1000, 2000, 5000, 10000];
   for (const s of steps) {
     if (s >= rawBlocks) return s;
   }
-  return 5000;
+  return 10000;
 }
 
 function createDiagonalHatchPattern(ctx, strokeStyle = 'rgba(20, 20, 22, 0.34)') {
@@ -111,6 +119,9 @@ function drawTacticalLockReticle(ctx, sx, sy, size = 14) {
 }
 
 export default function WorldRadarCanvas({
+  world = 'world',
+  tileVersion = 0,
+  mapConfig,
   safezones = [],
   zones = [],
   dens = [],
@@ -122,11 +133,21 @@ export default function WorldRadarCanvas({
   onToggleFullscreen,
   lang = 'vi',
 }) {
+  const tileBaseUrl =
+    mapConfig?.tileBaseUrl || import.meta.env.VITE_WORLD_TILES_URL || '/world-tiles';
+  const tileSize = Number(mapConfig?.tileSize || import.meta.env.VITE_WORLD_TILE_SIZE || 512);
+  const maxTileZoom = Number(mapConfig?.maxZoom ?? import.meta.env.VITE_WORLD_MAX_ZOOM ?? 3);
+  const renderedRadius = Number(
+    mapConfig?.renderedRadius || import.meta.env.VITE_WORLD_RENDER_RADIUS || 30000
+  );
+
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
   const toolbarRef = useRef(null);
   const offscreenRef = useRef(null);
   const animRef = useRef(null);
+  const tileCacheRef = useRef(new Map());
+  const lastTileVersionRef = useRef(tileVersion);
   const dragRef = useRef({
     dragging: false,
     startX: 0,
@@ -141,6 +162,10 @@ export default function WorldRadarCanvas({
   const [hoverCoords, setHoverCoords] = useState({ x: 0, z: 0 });
   const [hoveredPin, setHoveredPin] = useState(null);
   const [canvasSize, setCanvasSize] = useState({ width: 960, height: 640 });
+
+  const [showTerrain, setShowTerrain] = useState(true);
+  const [terrainOpacity, setTerrainOpacity] = useState(0.65);
+  const [tileRenderTick, setTileRenderTick] = useState(0);
 
   const viewStateRef = useRef({ camera, canvasSize });
   useEffect(() => {
@@ -329,12 +354,76 @@ export default function WorldRadarCanvas({
     ctx.fillStyle = '#F4F3EF';
     ctx.fillRect(0, 0, width, height);
 
-    const gridStep = getNiceGridStep(zoom);
     const minWorldX = camX - width / (2 * zoom);
     const maxWorldX = camX + width / (2 * zoom);
     const minWorldZ = camZ - height / (2 * zoom);
     const maxWorldZ = camZ + height / (2 * zoom);
 
+    if (lastTileVersionRef.current !== tileVersion) {
+      tileCacheRef.current.clear();
+      lastTileVersionRef.current = tileVersion;
+    }
+
+    // Lớp bản đồ địa hình PNG từ Squaremap (khớp tọa độ X/Z, giới hạn trong ±renderedRadius)
+    let hasRenderedTiles = false;
+    if (showTerrain) {
+      const tileZoom = resolveSquaremapTileZoom(zoom, maxTileZoom);
+      const scaleFactor = Math.pow(2, maxTileZoom - tileZoom);
+      const blocksPerTile = tileSize * scaleFactor;
+
+      const clampedMinX = Math.max(-renderedRadius, minWorldX);
+      const clampedMaxX = Math.min(renderedRadius, maxWorldX);
+      const clampedMinZ = Math.max(-renderedRadius, minWorldZ);
+      const clampedMaxZ = Math.min(renderedRadius, maxWorldZ);
+
+      if (clampedMinX <= clampedMaxX && clampedMinZ <= clampedMaxZ) {
+        const minTileX = Math.floor(clampedMinX / blocksPerTile);
+        const maxTileX = Math.floor(clampedMaxX / blocksPerTile);
+        const minTileZ = Math.floor(clampedMinZ / blocksPerTile);
+        const maxTileZ = Math.floor(clampedMaxZ / blocksPerTile);
+
+        ctx.save();
+        ctx.globalAlpha = terrainOpacity;
+        ctx.imageSmoothingEnabled = zoom < 1;
+
+        for (let tx = minTileX; tx <= maxTileX; tx += 1) {
+          for (let tz = minTileZ; tz <= maxTileZ; tz += 1) {
+            const cacheKey = `${tileBaseUrl}/${world}/${tileZoom}/${tx}_${tz}`;
+            const cached = tileCacheRef.current.get(cacheKey);
+
+            if (cached === 'ERROR') continue;
+
+            if (!cached) {
+              tileCacheRef.current.set(cacheKey, 'LOADING');
+              const img = new Image();
+              const versionSuffix = tileVersion > 0 ? `?v=${tileVersion}` : '';
+              img.src = `${tileBaseUrl}/${world}/${tileZoom}/${tx}_${tz}.png${versionSuffix}`;
+              img.onload = () => {
+                tileCacheRef.current.set(cacheKey, img);
+                setTileRenderTick((t) => t + 1);
+              };
+              img.onerror = () => {
+                tileCacheRef.current.set(cacheKey, 'ERROR');
+              };
+              continue;
+            }
+
+            if (cached instanceof HTMLImageElement && cached.complete && cached.naturalWidth > 0) {
+              const tileWorldX = tx * blocksPerTile;
+              const tileWorldZ = tz * blocksPerTile;
+              const { sx, sy } = worldToScreen(tileWorldX, tileWorldZ);
+              const tileScreenSize = blocksPerTile * zoom;
+
+              ctx.drawImage(cached, sx, sy, tileScreenSize + 0.5, tileScreenSize + 0.5);
+              hasRenderedTiles = true;
+            }
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    const gridStep = getNiceGridStep(zoom);
     const startGridX = Math.floor(minWorldX / gridStep) * gridStep;
     const startGridZ = Math.floor(minWorldZ / gridStep) * gridStep;
 
@@ -343,29 +432,51 @@ export default function WorldRadarCanvas({
 
     for (let gx = startGridX; gx <= maxWorldX; gx += gridStep) {
       const { sx } = worldToScreen(gx, 0);
-      ctx.strokeStyle = gx === 0 ? '#18181B' : '#DCD9D0';
+      ctx.strokeStyle =
+        gx === 0
+          ? '#18181B'
+          : hasRenderedTiles
+          ? 'rgba(24, 24, 27, 0.24)'
+          : '#DCD9D0';
       ctx.beginPath();
       ctx.moveTo(Math.round(sx) + 0.5, 0);
       ctx.lineTo(Math.round(sx) + 0.5, height);
       ctx.stroke();
 
       if (sx > 24 && sx < width - 36) {
+        const label = `X:${gx}`;
+        if (hasRenderedTiles) {
+          const wLabel = ctx.measureText(label).width + 6;
+          ctx.fillStyle = 'rgba(244, 243, 239, 0.85)';
+          ctx.fillRect(sx + 2, 2, wLabel, 13);
+        }
         ctx.fillStyle = gx === 0 ? '#141416' : '#71717A';
-        ctx.fillText(`X:${gx}`, sx + 3, 12);
+        ctx.fillText(label, sx + 3, 12);
       }
     }
 
     for (let gz = startGridZ; gz <= maxWorldZ; gz += gridStep) {
       const { sy } = worldToScreen(0, gz);
-      ctx.strokeStyle = gz === 0 ? '#18181B' : '#DCD9D0';
+      ctx.strokeStyle =
+        gz === 0
+          ? '#18181B'
+          : hasRenderedTiles
+          ? 'rgba(24, 24, 27, 0.24)'
+          : '#DCD9D0';
       ctx.beginPath();
       ctx.moveTo(0, Math.round(sy) + 0.5);
       ctx.lineTo(width, Math.round(sy) + 0.5);
       ctx.stroke();
 
       if (sy > 22 && sy < height - 12) {
+        const label = `Z:${gz}`;
+        if (hasRenderedTiles) {
+          const wLabel = ctx.measureText(label).width + 6;
+          ctx.fillStyle = 'rgba(244, 243, 239, 0.85)';
+          ctx.fillRect(2, sy - 13, wLabel, 13);
+        }
         ctx.fillStyle = gz === 0 ? '#141416' : '#71717A';
-        ctx.fillText(`Z:${gz}`, 4, sy - 3);
+        ctx.fillText(label, 4, sy - 3);
       }
     }
 
@@ -704,7 +815,26 @@ export default function WorldRadarCanvas({
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(badgeText, boxX + 7, boxY + 14);
     }
-  }, [camera, canvasSize, safezones, zones, dens, waystones, selectedEntity, hoveredPin]);
+  }, [
+    world,
+    tileVersion,
+    tileRenderTick,
+    tileBaseUrl,
+    tileSize,
+    maxTileZoom,
+    renderedRadius,
+    showTerrain,
+    terrainOpacity,
+    camera,
+    canvasSize,
+    safezones,
+    zones,
+    dens,
+    waystones,
+    selectedEntity,
+    hoveredPin,
+    lang,
+  ]);
 
   const findPinNearPoint = (px, py) => {
     const hits = [];
@@ -841,59 +971,106 @@ export default function WorldRadarCanvas({
       {/* Thanh điều khiển Radar gọn 1 tầng duy nhất */}
       <div
         ref={toolbarRef}
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-subheader px-3 py-1.5"
+        className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border-strong bg-subheader px-2.5 py-1.5 lg:flex-nowrap"
       >
-        <div className="flex flex-wrap items-center gap-2 tabular-nums">
+        <div className="flex shrink-0 items-center gap-1.5 text-[11px] tabular-nums whitespace-nowrap">
           <span className="font-bold text-ink-primary">
-            [{lang === 'vi' ? 'CON TRỎ' : 'CURSOR'}: X={hoverCoords.x}, Z={hoverCoords.z}]
+            [X={hoverCoords.x}, Z={hoverCoords.z}]
           </span>
-          <span className="text-[11px] text-ink-secondary">
-            | {lang === 'vi' ? 'TỶ LỆ' : 'SCALE'}:{' '}
+          <span className="text-ink-secondary">
+            |{' '}
             <strong className="text-accent-emerald">
               {Math.abs(camera.zoom - 1) < 0.01
-                ? '1:1 (1 BLK = 1 PX)'
+                ? '1:1 (1B=1PX)'
                 : `${camera.zoom.toFixed(2)}x`}
             </strong>
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 whitespace-nowrap lg:flex-nowrap">
+          {/* Cụm điều khiển Nền địa hình + Thanh trượt độ mờ có hiệu ứng trượt ngang */}
+          <div className="flex h-7 items-center rounded-none border border-border-strong bg-surface">
+            <button
+              type="button"
+              onClick={() => setShowTerrain((prev) => !prev)}
+              className={`flex h-full cursor-pointer items-center gap-1.5 rounded-none px-2.5 text-[11px] font-bold transition-all duration-200 active:scale-95 ${
+                showTerrain
+                  ? 'bg-accent-emerald text-white'
+                  : 'bg-surface text-ink-secondary hover:bg-canvas hover:text-ink-primary'
+              }`}
+            >
+              <span
+                className={`inline-block h-2 w-2 border border-current transition-transform duration-200 ${
+                  showTerrain ? 'rotate-45 bg-white' : 'bg-transparent'
+                }`}
+              />
+              <span>{lang === 'vi' ? 'ĐỊA HÌNH' : 'TERRAIN'}</span>
+            </button>
+
+            <div
+              className={`flex h-full items-center overflow-hidden transition-all duration-250 ease-out ${
+                showTerrain
+                  ? 'max-w-[190px] border-l border-border-strong px-2.5 opacity-100'
+                  : 'pointer-events-none max-w-0 border-l-0 px-0 opacity-0'
+              }`}
+            >
+              <input
+                type="range"
+                min="30"
+                max="85"
+                step="5"
+                value={Math.round(terrainOpacity * 100)}
+                onChange={(e) => setTerrainOpacity(Number(e.target.value) / 100)}
+                title={lang === 'vi' ? 'Độ mờ lớp địa hình' : 'Terrain layer opacity'}
+                style={{
+                  background: `linear-gradient(to right, #10B981 0%, #10B981 ${
+                    ((terrainOpacity * 100 - 30) / 55) * 100
+                  }%, #27272A ${((terrainOpacity * 100 - 30) / 55) * 100}%, #27272A 100%)`,
+                }}
+                className="h-2 w-24 cursor-pointer appearance-none rounded-none border border-border-strong outline-none [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:w-2.5 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:rounded-none [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-ink-primary [&::-moz-range-thumb]:bg-white [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-2.5 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-none [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-ink-primary [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:duration-150 [&::-webkit-slider-thumb]:hover:scale-110"
+              />
+              <span className="ml-2 min-w-[32px] text-right text-[11px] font-bold text-ink-primary tabular-nums">
+                {Math.round(terrainOpacity * 100)}%
+              </span>
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={() => applyButtonZoom(0.75)}
-            className="cursor-pointer rounded-none border border-border-strong bg-surface px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-canvas"
+            className="cursor-pointer rounded-none border border-border-strong bg-surface px-1.5 py-0.5 text-[11px] font-bold transition-colors duration-150 hover:bg-canvas"
           >
             [-]
           </button>
           <button
             type="button"
             onClick={() => animateCameraTo({ zoom: 0.25 }, 180)}
-            className="cursor-pointer rounded-none border border-border-strong bg-surface px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-canvas"
+            className="cursor-pointer rounded-none border border-border-strong bg-surface px-1.5 py-0.5 text-[11px] font-bold transition-colors duration-150 hover:bg-canvas"
           >
             [0.25x]
           </button>
           <button
             type="button"
             onClick={() => animateCameraTo({ zoom: 1 }, 180)}
-            className={`cursor-pointer rounded-none border border-border-strong px-2 py-0.5 font-bold transition-colors duration-150 ${
+            className={`cursor-pointer rounded-none border border-border-strong px-1.5 py-0.5 text-[11px] font-bold transition-colors duration-150 ${
               Math.abs(camera.zoom - 1) < 0.01
                 ? 'bg-accent-emerald text-white'
                 : 'bg-surface text-ink-primary hover:bg-canvas'
             }`}
           >
-            [1:1 PX]
+            [1:1]
           </button>
           <button
             type="button"
             onClick={() => applyButtonZoom(1.35)}
-            className="cursor-pointer rounded-none border border-border-strong bg-surface px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-canvas"
+            className="cursor-pointer rounded-none border border-border-strong bg-surface px-1.5 py-0.5 text-[11px] font-bold transition-colors duration-150 hover:bg-canvas"
           >
             [+]
           </button>
           <button
             type="button"
             onClick={() => animateCameraTo({ x: 0, z: 0 }, 240)}
-            className="ml-1 cursor-pointer rounded-none border border-border-strong bg-ink-primary px-2.5 py-0.5 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald"
+            className="cursor-pointer rounded-none border border-border-strong bg-ink-primary px-2 py-0.5 text-[11px] font-bold text-white transition-colors duration-150 hover:bg-accent-emerald"
           >
             [0, 0]
           </button>
@@ -901,12 +1078,12 @@ export default function WorldRadarCanvas({
             <button
               type="button"
               onClick={onToggleFullscreen}
-              className="ml-1 cursor-pointer rounded-none border border-border-strong bg-accent-amber px-2.5 py-0.5 font-bold text-white transition-colors duration-150 hover:bg-ink-primary"
+              className="cursor-pointer rounded-none border border-border-strong bg-accent-amber px-2 py-0.5 text-[11px] font-bold text-white transition-colors duration-150 hover:bg-ink-primary"
             >
               {isFullscreen
                 ? lang === 'vi'
-                  ? '[THU NHỎ (ESC)]'
-                  : '[EXIT FULL (ESC)]'
+                  ? '[THU NHỎ]'
+                  : '[EXIT FULL]'
                 : lang === 'vi'
                 ? '[TOÀN MÀN HÌNH]'
                 : '[FULLSCREEN]'}

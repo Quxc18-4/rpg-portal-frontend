@@ -19,6 +19,26 @@ import WorldEcosystemsTab from './components/WorldEcosystemsTab';
 import WorldWaystonesTab from './components/WorldWaystonesTab';
 import WorldSafezonesTab from './components/WorldSafezonesTab';
 
+// Thêm helper này ngay trên component WorldAtlasPage:
+function resolveTileWorldName(selectedWorld, availableWorlds = []) {
+  if (!Array.isArray(availableWorlds) || availableWorlds.length === 0) {
+    return selectedWorld;
+  }
+  if (availableWorlds.includes(selectedWorld)) {
+    return selectedWorld;
+  }
+  const aliasMap = {
+    world: 'minecraft_overworld',
+    world_nether: 'minecraft_the_nether',
+    world_the_end: 'minecraft_the_end',
+  };
+  const mapped = aliasMap[selectedWorld];
+  if (mapped && availableWorlds.includes(mapped)) {
+    return mapped;
+  }
+  return availableWorlds[0];
+}
+
 export default function WorldAtlasPage() {
   const { lang } = useLanguage();
 
@@ -34,6 +54,8 @@ export default function WorldAtlasPage() {
   const [selectedEntity, setSelectedEntity] = useState(null);
   const [focusTarget, setFocusTarget] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [tileVersion, setTileVersion] = useState(0);
+  const [syncCooldown, setSyncCooldown] = useState(false);
 
   useEffect(() => {
     if (!isFullscreen) return undefined;
@@ -43,6 +65,11 @@ export default function WorldAtlasPage() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isFullscreen]);
+
+  const {
+    data: mapConfigData,
+    reload: reloadMapConfig,
+  } = useAsyncData(() => worldApi.getMapConfig(), []);
 
   const {
     data: safezonesData,
@@ -73,6 +100,16 @@ export default function WorldAtlasPage() {
     loading: waystonesLoading,
     reload: reloadWaystones,
   } = useAsyncData(() => worldApi.getWaystones(), []);
+
+  const resolvedMapConfig = {
+    tileBaseUrl:
+      mapConfigData?.tileBaseUrl || import.meta.env.VITE_WORLD_TILES_URL || '/world-tiles',
+    tileSize: Number(mapConfigData?.tileSize || import.meta.env.VITE_WORLD_TILE_SIZE || 512),
+    maxZoom: Number(mapConfigData?.maxZoom ?? import.meta.env.VITE_WORLD_MAX_ZOOM ?? 3),
+    renderedRadius: Number(
+      mapConfigData?.renderedRadius || import.meta.env.VITE_WORLD_RENDER_RADIUS || 30000
+    ),
+  };
 
   const allSafezones = Array.isArray(safezonesData?.safezones) ? safezonesData.safezones : [];
   const rawZones = Array.isArray(zonesData?.zones) ? zonesData.zones : [];
@@ -108,6 +145,7 @@ export default function WorldAtlasPage() {
     ),
   }));
 
+  // Sửa worldOptions (giữ đúng danh sách thế giới trong DB, tránh tạo option trùng):
   const worldOptions = Array.from(
     new Set([
       'world',
@@ -115,6 +153,11 @@ export default function WorldAtlasPage() {
       ...enrichedZones.map((z) => z.world).filter(Boolean),
       ...enrichedDens.map((d) => d.world).filter(Boolean),
     ])
+  );
+
+  const resolvedTileWorld = resolveTileWorldName(
+    selectedWorld,
+    mapConfigData?.availableWorlds
   );
 
   const matchesLayer = (layer) => layerFilter === 'ALL' || layer === layerFilter;
@@ -168,12 +211,19 @@ export default function WorldAtlasPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSyncAll = () => {
+    const handleSyncAll = () => {
+    if (syncCooldown) return;
+    setSyncCooldown(true);
+
     reloadSafezones();
     reloadZones();
     reloadDens();
     reloadEcosystems();
     reloadWaystones();
+    reloadMapConfig();
+    setTileVersion((v) => v + 1);
+
+    setTimeout(() => setSyncCooldown(false), 3000);
   };
 
   const inspectorKey = selectedEntity
@@ -289,8 +339,9 @@ export default function WorldAtlasPage() {
 
           <button
             type="button"
+            disabled={syncCooldown}
             onClick={handleSyncAll}
-            className="cursor-pointer rounded-none border border-border-strong bg-ink-primary px-3 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald"
+            className="cursor-pointer rounded-none border border-border-strong bg-ink-primary px-3 py-1.5 font-bold text-white transition-all duration-150 hover:bg-accent-emerald disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-ink-primary"
           >
             [{lang === 'vi' ? 'ĐỒNG BỘ' : 'SYNC'}]
           </button>
@@ -349,6 +400,9 @@ export default function WorldAtlasPage() {
         >
           <div className="min-w-0">
             <WorldRadarCanvas
+              world={resolvedTileWorld}
+              tileVersion={tileVersion}
+              mapConfig={resolvedMapConfig}
               safezones={showLayers.safezones ? filteredSafezones : []}
               zones={showLayers.zones ? filteredZones : []}
               dens={showLayers.dens ? filteredDens : []}

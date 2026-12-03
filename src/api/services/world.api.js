@@ -24,4 +24,8 @@ export const worldApi = {
   getServerStatus() {
     return axiosClient.get('/world/server-status');
   },
+
+  getMapConfig() {
+    return axiosClient.get('/world/map-config');
+  },
 };
