@@ -207,7 +207,9 @@ export default function WorldEcosystemsTab({
   if (loading) {
     return (
       <div className="flex min-h-[420px] items-center justify-center rounded-none border border-border-strong bg-surface p-6 font-mono text-xs text-ink-secondary">
-        [LOADING MONSTER ECOSYSTEMS...]
+        {lang === 'vi'
+          ? '[ĐANG TẢI DỮ LIỆU HỆ SINH THÁI...]'
+          : '[LOADING MONSTER ECOSYSTEMS...]'}
       </div>
     );
   }
@@ -291,7 +293,15 @@ export default function WorldEcosystemsTab({
                       </span>
                     </div>
                     <StatusTag
-                      label={eco.isExtinct ? 'TUYỆT CHỦNG // BOSS' : 'ACTIVE'}
+                      label={
+                        eco.isExtinct
+                          ? lang === 'vi'
+                            ? 'TUYỆT CHỦNG // BOSS'
+                            : 'EXTINCT // BOSS'
+                          : lang === 'vi'
+                          ? 'ĐANG HOẠT ĐỘNG'
+                          : 'ACTIVE'
+                      }
                       variant={eco.isExtinct ? 'crimson' : 'emerald'}
                     />
                   </div>

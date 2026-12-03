@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import StatusTag from '../../../components/ui/StatusTag';
 import { formatDateTime } from '../../../utils/date.util';
-import { getTerritoryRadius } from '../../../utils/worldLocalization.util';
+import {
+  formatVisitFeeLocalized,
+  getDenTierLocalizedName,
+  getEntityKindLocalizedLabel,
+  getSafezoneTypeLocalizedLabel,
+  getTerritoryRadius,
+  getWaystoneAccessLocalizedLabel,
+  getWorldLocalizedName,
+  getZoneStateLocalizedLabel,
+} from '../../../utils/worldLocalization.util';
 
 const PRIORITY_RANK = {
   SAFEZONE: 1,
@@ -17,15 +26,17 @@ const STAGE_OBJECTIVES = {
   4: 100,
 };
 
-function formatCountdown(ms) {
+function formatCountdown(ms, lang = 'vi') {
   const totalSec = Math.max(0, Math.floor(Number(ms || 0) / 1000));
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
   if (mins >= 60) {
     const hrs = Math.floor(mins / 60);
-    return `${hrs}h ${mins % 60}m`;
+    return lang === 'vi' ? `${hrs}g ${mins % 60}p` : `${hrs}h ${mins % 60}m`;
   }
-  return `${mins}m ${String(secs).padStart(2, '0')}s`;
+  return lang === 'vi'
+    ? `${mins}p ${String(secs).padStart(2, '0')}s`
+    : `${mins}m ${String(secs).padStart(2, '0')}s`;
 }
 
 export default function WorldInspectorPanel({
@@ -55,6 +66,7 @@ export default function WorldInspectorPanel({
   const selfRank = PRIORITY_RANK[entity.kind] || 4;
   const selfRadius = getTerritoryRadius(entity, entity.kind);
   const selfWorld = entity.world || coords?.world || 'world';
+  const blockUnit = lang === 'vi' ? 'block' : 'blocks';
 
   const overriddenBy = [];
   const suppressing = [];
@@ -84,10 +96,12 @@ export default function WorldInspectorPanel({
         other.waystoneId ||
         other.id;
 
+      const kindLabel = getEntityKindLocalizedLabel(other.kind, other, lang);
+
       if (otherRank < selfRank) {
-        overriddenBy.push({ kind: other.kind, label, overlapBlocks });
+        overriddenBy.push({ kindLabel, label, overlapBlocks });
       } else if (otherRank > selfRank) {
-        suppressing.push({ kind: other.kind, label, overlapBlocks });
+        suppressing.push({ kindLabel, label, overlapBlocks });
       }
     }
   }
@@ -114,18 +128,12 @@ export default function WorldInspectorPanel({
   );
 
   return (
-    <div className="rounded-none border-2 border-border-strong bg-surface/95 p-4 font-mono text-xs backdrop-blur-xs tabular-nums">
+    <div className="rounded-none border-2 border-border-strong bg-surface/95 p-3.5 font-mono text-xs backdrop-blur-xs tabular-nums">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 border-b border-border-strong pb-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusTag
-              label={
-                entity.kind === 'DEN'
-                  ? entity.isRift
-                    ? 'RIFT // CAVE'
-                    : 'DEN // SURFACE'
-                  : entity.kind
-              }
+              label={getEntityKindLocalizedLabel(entity.kind, entity, lang)}
               variant={
                 entity.kind === 'SAFEZONE'
                   ? 'amber'
@@ -138,7 +146,15 @@ export default function WorldInspectorPanel({
             />
             {coords && (
               <StatusTag
-                label={isUnderground ? 'Y < 50 (CAVE)' : 'Y >= 50 (SURFACE)'}
+                label={
+                  isUnderground
+                    ? lang === 'vi'
+                      ? 'Y < 50 (HANG ĐỘNG)'
+                      : 'Y < 50 (CAVE)'
+                    : lang === 'vi'
+                    ? 'Y >= 50 (MẶT ĐẤT)'
+                    : 'Y >= 50 (SURFACE)'
+                }
                 variant="neutral"
               />
             )}
@@ -167,7 +183,8 @@ export default function WorldInspectorPanel({
         {coords ? (
           <div className="rounded-none border border-border-strong bg-canvas p-2.5">
             <div className="text-[10px] text-ink-secondary">
-              {lang === 'vi' ? 'TỌA ĐỘ THẾ GIỚI' : 'COORDINATES'} ({selfWorld})
+              {lang === 'vi' ? 'TỌA ĐỘ THẾ GIỚI' : 'COORDINATES'} (
+              {getWorldLocalizedName(selfWorld, lang)})
             </div>
             <div className="mt-1 flex items-center justify-between gap-2">
               <strong className="text-sm text-accent-emerald">
@@ -182,7 +199,13 @@ export default function WorldInspectorPanel({
                     : 'bg-surface text-ink-primary hover:bg-subheader'
                 }`}
               >
-                {copied ? '[COPIED]' : '[COPY]'}
+                {copied
+                  ? lang === 'vi'
+                    ? '[ĐÃ CHÉP]'
+                    : '[COPIED]'
+                  : lang === 'vi'
+                  ? '[SAO CHÉP]'
+                  : '[COPY]'}
               </button>
             </div>
           </div>
@@ -196,17 +219,19 @@ export default function WorldInspectorPanel({
 
         {entity.kind === 'ZONE' && (
           <div className="space-y-2 border-t border-border-subtle pt-2.5">
-            <div className="flex justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-ink-secondary">{lang === 'vi' ? 'Trạng thái:' : 'State:'}</span>
               <StatusTag
-                label={`${entity.state} // STAGE ${entity.growthStage}`}
+                label={getZoneStateLocalizedLabel(entity.state, entity.growthStage, lang)}
                 variant={entity.state === 'DEAD_ZONE' ? 'neutral' : 'crimson'}
               />
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Cấp độ / Bán kính:' : 'Level / Radius:'}</span>
+              <span className="text-ink-secondary">
+                {lang === 'vi' ? 'Cấp độ / Bán kính:' : 'Level / Radius:'}
+              </span>
               <strong>
-                Lv.{entity.level} • {selfRadius} blocks
+                Lv.{entity.level} • {selfRadius} {blockUnit}
               </strong>
             </div>
             <div className="flex justify-between">
@@ -221,7 +246,7 @@ export default function WorldInspectorPanel({
               <div className="rounded-none border border-border-strong bg-canvas p-2 text-[11px] text-ink-secondary">
                 {lang === 'vi' ? 'Tan biến hoàn toàn sau:' : 'Despawns in:'}{' '}
                 <strong className="text-ink-primary">
-                  {formatCountdown(entity.deadRemainingMs)}
+                  {formatCountdown(entity.deadRemainingMs, lang)}
                 </strong>
               </div>
             ) : (
@@ -248,8 +273,12 @@ export default function WorldInspectorPanel({
         {entity.kind === 'DEN' && (
           <div className="space-y-2 border-t border-border-subtle pt-2.5">
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Cấp bậc / Bán kính:' : 'Tier / Aura:'}</span>
-              <strong>{entity.tier} • 150 blocks</strong>
+              <span className="text-ink-secondary">
+                {lang === 'vi' ? 'Hạng / Bán kính:' : 'Tier / Aura:'}
+              </span>
+              <strong>
+                {getDenTierLocalizedName(entity.tier, lang)} • 150 {blockUnit}
+              </strong>
             </div>
             <div className="flex justify-between">
               <span className="text-ink-secondary">
@@ -260,9 +289,11 @@ export default function WorldInspectorPanel({
               </strong>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Thời gian còn lại:' : 'Time Remaining:'}</span>
+              <span className="text-ink-secondary">
+                {lang === 'vi' ? 'Thời gian còn lại:' : 'Time Remaining:'}
+              </span>
               <strong className="text-accent-crimson">
-                {formatCountdown(entity.remainingMs)}
+                {formatCountdown(entity.remainingMs, lang)}
               </strong>
             </div>
           </div>
@@ -273,13 +304,17 @@ export default function WorldInspectorPanel({
             <div className="flex justify-between">
               <span className="text-ink-secondary">{lang === 'vi' ? 'Phân loại:' : 'Category:'}</span>
               <StatusTag
-                label={entity.isOutpost ? 'OUTPOST' : 'MAIN TOWN'}
-                variant="amber"
+                label={getSafezoneTypeLocalizedLabel(entity.isOutpost, lang)}
+                variant={entity.isOutpost ? 'amber' : 'emerald'}
               />
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Bán kính bảo vệ:' : 'Protection Radius:'}</span>
-              <strong>{selfRadius} blocks</strong>
+              <span className="text-ink-secondary">
+                {lang === 'vi' ? 'Bán kính bảo vệ:' : 'Protection Radius:'}
+              </span>
+              <strong>
+                {selfRadius} {blockUnit}
+              </strong>
             </div>
           </div>
         )}
@@ -291,15 +326,21 @@ export default function WorldInspectorPanel({
               <strong>{entity.ownerName}</strong>
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Quyền truy cập:' : 'Access:'}</span>
+              <span className="text-ink-secondary">
+                {lang === 'vi' ? 'Quyền truy cập:' : 'Access:'}
+              </span>
               <StatusTag
-                label={entity.accessLevel}
+                label={getWaystoneAccessLocalizedLabel(entity.accessLevel, lang)}
                 variant={entity.accessLevel === 'PRIVATE' ? 'crimson' : 'emerald'}
               />
             </div>
             <div className="flex justify-between">
-              <span className="text-ink-secondary">{lang === 'vi' ? 'Phí dịch chuyển:' : 'Visit Fee:'}</span>
-              <strong className="text-accent-emerald">{entity.visitFee?.formatted}</strong>
+              <span className="text-ink-secondary">
+                {lang === 'vi' ? 'Phí dịch chuyển:' : 'Visit Fee:'}
+              </span>
+              <strong className="text-accent-emerald">
+                {formatVisitFeeLocalized(entity.visitFee, lang)}
+              </strong>
             </div>
             {entity.taxStatus?.expiryTime > 0 && (
               <div className="flex justify-between">
@@ -319,7 +360,8 @@ export default function WorldInspectorPanel({
             </div>
             {overriddenBy.map((item, idx) => (
               <div key={idx} className="text-ink-primary">
-                • [{item.kind}] <strong>{item.label}</strong> (lấn {item.overlapBlocks}m)
+                • [{item.kindLabel}] <strong>{item.label}</strong> (
+                {lang === 'vi' ? `lấn ${item.overlapBlocks}m` : `overlaps ${item.overlapBlocks}m`})
               </div>
             ))}
           </div>
@@ -334,7 +376,8 @@ export default function WorldInspectorPanel({
             </div>
             {suppressing.map((item, idx) => (
               <div key={idx} className="text-ink-primary">
-                • [{item.kind}] <strong>{item.label}</strong> (lấn {item.overlapBlocks}m)
+                • [{item.kindLabel}] <strong>{item.label}</strong> (
+                {lang === 'vi' ? `lấn ${item.overlapBlocks}m` : `overlaps ${item.overlapBlocks}m`})
               </div>
             ))}
           </div>

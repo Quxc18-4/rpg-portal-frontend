@@ -2,6 +2,11 @@ import { useState } from 'react';
 import DataTable from '../../../components/ui/DataTable';
 import StatusTag from '../../../components/ui/StatusTag';
 import WorldTableToolbar from './WorldTableToolbar';
+import {
+  formatVisitFeeLocalized,
+  getWaystoneAccessLocalizedLabel,
+  getWorldLocalizedName,
+} from '../../../utils/worldLocalization.util';
 
 const PAGE_SIZE = 10;
 
@@ -18,7 +23,8 @@ export default function WorldWaystonesTab({
   const q = searchQuery.trim().toLowerCase();
   const filtered = waystones.filter((ws) => {
     if (!q) return true;
-    const haystack = `${ws.customName || ''} ${ws.waystoneId || ''} ${ws.ownerName || ''}`.toLowerCase();
+    const accessLocalized = getWaystoneAccessLocalizedLabel(ws.accessLevel, lang);
+    const haystack = `${ws.customName || ''} ${ws.waystoneId || ''} ${ws.ownerName || ''} ${accessLocalized}`.toLowerCase();
     return haystack.includes(q);
   });
 
@@ -44,7 +50,8 @@ export default function WorldWaystonesTab({
             {row.customName || row.waystoneId}
           </div>
           <div className="text-[11px] text-ink-secondary">
-            Owner: <strong>{row.ownerName}</strong> • Lv.{row.level}
+            {lang === 'vi' ? 'Chủ sở hữu:' : 'Owner:'} <strong>{row.ownerName}</strong> • Lv.
+            {row.level}
           </div>
         </div>
       ),
@@ -56,18 +63,18 @@ export default function WorldWaystonesTab({
       header: lang === 'vi' ? 'PHÍ DỊCH CHUYỂN' : 'VISIT FEE',
       render: (row) => (
         <span className="font-mono text-xs font-bold text-accent-emerald tabular-nums">
-          {row.visitFee?.formatted || '0 Đồng'}
+          {formatVisitFeeLocalized(row.visitFee, lang)}
         </span>
       ),
     },
     {
       key: 'coords',
-      width: '260px',
+      width: '280px',
       header: lang === 'vi' ? 'TỌA ĐỘ // QUYỀN TRUY CẬP' : 'COORDINATES // ACCESS',
       render: (row) => (
         <div className="space-y-1 font-mono text-xs tabular-nums whitespace-nowrap">
           <StatusTag
-            label={row.accessLevel}
+            label={getWaystoneAccessLocalizedLabel(row.accessLevel, lang)}
             variant={
               row.accessLevel === 'PRIVATE'
                 ? 'crimson'
@@ -78,8 +85,8 @@ export default function WorldWaystonesTab({
           />
           {row.coordinates ? (
             <div className="font-bold text-ink-primary">
-              [{row.coordinates.world}] {row.coordinates.x}, {row.coordinates.y},{' '}
-              {row.coordinates.z}
+              [{getWorldLocalizedName(row.coordinates.world, lang)}] {row.coordinates.x},{' '}
+              {row.coordinates.y}, {row.coordinates.z}
             </div>
           ) : (
             <div className="text-[11px] text-ink-secondary">
@@ -152,6 +159,9 @@ export default function WorldWaystonesTab({
           rows={paginatedRows}
           rowKey={(row, idx) => row.id || idx}
           loading={loading}
+          emptyText={
+            lang === 'vi' ? '[KHÔNG CÓ DỮ LIỆU TRỤ DỊCH CHUYỂN]' : '[NO WAYSTONE RECORDS]'
+          }
         />
       </div>
     </div>

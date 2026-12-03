@@ -18,6 +18,48 @@ export function getTerritoryRadius(entity, kind) {
   return getZoneRadiusByStage(entity?.growthStage);
 }
 
+const WORLD_TRANSLATIONS = {
+  world: { vi: 'Thế Giới Chính', en: 'Overworld' },
+  world_nether: { vi: 'Địa Ngục', en: 'The Nether' },
+  world_the_end: { vi: 'Hư Không', en: 'The End' },
+  dungeon: { vi: 'Phó Bản', en: 'Dungeon' },
+};
+
+const ZONE_STATE_TRANSLATIONS = {
+  ACTIVE: { vi: 'HOẠT ĐỘNG', en: 'ACTIVE' },
+  DEAD_ZONE: { vi: 'VÙNG CHẾT', en: 'DEAD ZONE' },
+  DORMANT: { vi: 'NGỦ ĐÔNG', en: 'DORMANT' },
+  INACTIVE: { vi: 'TẠM NGƯNG', en: 'INACTIVE' },
+};
+
+const DEN_TIER_TRANSLATIONS = {
+  COMMON: { vi: 'Thường', en: 'Common' },
+  NORMAL: { vi: 'Thường', en: 'Normal' },
+  UNCOMMON: { vi: 'Ít Gặp', en: 'Uncommon' },
+  RARE: { vi: 'Hiếm', en: 'Rare' },
+  ELITE: { vi: 'Tinh Anh', en: 'Elite' },
+  EPIC: { vi: 'Sử Thi', en: 'Epic' },
+  LEGENDARY: { vi: 'Huyền Thoại', en: 'Legendary' },
+  MYTHIC: { vi: 'Thần Thoại', en: 'Mythic' },
+  BOSS: { vi: 'Thủ Lĩnh', en: 'Boss' },
+};
+
+const DEN_STATE_TRANSLATIONS = {
+  ACTIVE: { vi: 'ĐANG MỞ', en: 'ACTIVE' },
+  CLEARED: { vi: 'ĐÃ DỌN', en: 'CLEARED' },
+  EXPIRED: { vi: 'HẾT HẠN', en: 'EXPIRED' },
+  CLOSED: { vi: 'ĐÃ ĐÓNG', en: 'CLOSED' },
+};
+
+const WAYSTONE_ACCESS_TRANSLATIONS = {
+  PUBLIC: { vi: 'CÔNG KHAI', en: 'PUBLIC' },
+  PRIVATE: { vi: 'RIÊNG TƯ', en: 'PRIVATE' },
+  FRIEND: { vi: 'BẠN BÈ', en: 'FRIENDS' },
+  FRIENDS: { vi: 'BẠN BÈ', en: 'FRIENDS' },
+  GUILD: { vi: 'BANG HỘI', en: 'GUILD' },
+  OWNER: { vi: 'CHỦ SỞ HỮU', en: 'OWNER' },
+};
+
 // Ánh xạ chuẩn từ All_camp.yml (Stage 1 -> Stage 4)
 const ZONE_CONFIG_TRANSLATIONS = {
   goblin_camp: {
@@ -66,7 +108,6 @@ const ZONE_CONFIG_TRANSLATIONS = {
   },
 };
 
-// Hỗ trợ dịch theo cả family_id lẫn zone_id (API /world/ecosystems trả về key theo zone/family)
 const FAMILY_TRANSLATIONS = {
   goblin_tribe: { vi: 'Bộ Tộc Goblin', en: 'Goblin Tribe' },
   goblin_camp: { vi: 'Bộ Tộc Goblin', en: 'Goblin Tribe' },
@@ -153,10 +194,132 @@ function humanizeFallbackId(raw) {
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
+export function getWorldLocalizedName(worldId, lang = 'vi') {
+  const key = String(worldId || 'world').toLowerCase().trim();
+  const entry = WORLD_TRANSLATIONS[key];
+  if (entry) return entry[lang] || entry.vi;
+  return humanizeFallbackId(worldId || 'world');
+}
+
+export function getLayerLocalizedLabel(layer, lang = 'vi', { includeDepth = false } = {}) {
+  const isCave = String(layer || '').toUpperCase() === 'UNDERGROUND';
+  if (isCave) {
+    if (includeDepth) {
+      return lang === 'vi' ? 'HANG ĐỘNG (Y<50)' : 'CAVE (Y<50)';
+    }
+    return lang === 'vi' ? 'HANG ĐỘNG' : 'CAVE';
+  }
+  if (includeDepth) {
+    return lang === 'vi' ? 'MẶT ĐẤT (Y>=50)' : 'SURFACE (Y>=50)';
+  }
+  return lang === 'vi' ? 'MẶT ĐẤT' : 'SURFACE';
+}
+
+export function getZoneStateLocalizedLabel(
+  state,
+  growthStage,
+  lang = 'vi',
+  { includeDuration = false } = {}
+) {
+  const normalized = String(state || 'ACTIVE').toUpperCase().trim();
+  if (normalized === 'DEAD_ZONE') {
+    if (includeDuration) {
+      return lang === 'vi' ? 'VÙNG CHẾT (15P)' : 'DEAD ZONE (15M)';
+    }
+    return lang === 'vi' ? 'VÙNG CHẾT' : 'DEAD ZONE';
+  }
+  const entry = ZONE_STATE_TRANSLATIONS[normalized];
+  const stateLabel = entry ? entry[lang] || entry.vi : humanizeFallbackId(normalized);
+  if (growthStage !== undefined && growthStage !== null) {
+    return lang === 'vi'
+      ? `${stateLabel} // GIAI ĐOẠN ${growthStage}`
+      : `${stateLabel} // STAGE ${growthStage}`;
+  }
+  return stateLabel;
+}
+
+export function getDenTypeLocalizedLabel(isRift, lang = 'vi', { includeLayer = true } = {}) {
+  if (isRift) {
+    if (includeLayer) {
+      return lang === 'vi' ? 'RÃNH NỨT (HANG ĐỘNG)' : 'RIFT (CAVE)';
+    }
+    return lang === 'vi' ? 'RÃNH NỨT' : 'RIFT';
+  }
+  if (includeLayer) {
+    return lang === 'vi' ? 'Ổ QUÁI (MẶT ĐẤT)' : 'DEN (SURFACE)';
+  }
+  return lang === 'vi' ? 'Ổ QUÁI' : 'DEN';
+}
+
+export function getDenTierLocalizedName(tier, lang = 'vi') {
+  const key = String(tier || '').toUpperCase().trim();
+  const entry = DEN_TIER_TRANSLATIONS[key];
+  if (entry) return entry[lang] || entry.vi;
+  return humanizeFallbackId(tier || 'COMMON');
+}
+
+export function getDenStateLocalizedLabel(state, lang = 'vi') {
+  const key = String(state || 'ACTIVE').toUpperCase().trim();
+  const entry = DEN_STATE_TRANSLATIONS[key];
+  if (entry) return entry[lang] || entry.vi;
+  return humanizeFallbackId(key);
+}
+
+export function getSafezoneTypeLocalizedLabel(isOutpost, lang = 'vi') {
+  if (isOutpost) {
+    return lang === 'vi' ? 'TIỀN ĐỒN' : 'OUTPOST';
+  }
+  return lang === 'vi' ? 'THÀNH CHÍNH' : 'MAIN TOWN';
+}
+
+export function getWaystoneAccessLocalizedLabel(accessLevel, lang = 'vi') {
+  const key = String(accessLevel || 'PUBLIC').toUpperCase().trim();
+  const entry = WAYSTONE_ACCESS_TRANSLATIONS[key];
+  if (entry) return entry[lang] || entry.vi;
+  return humanizeFallbackId(key);
+}
+
+export function getEntityKindLocalizedLabel(kind, entity = null, lang = 'vi') {
+  const normalized = String(kind || '').toUpperCase().trim();
+  if (normalized === 'SAFEZONE') {
+    return lang === 'vi' ? 'KHU AN TOÀN' : 'SAFEZONE';
+  }
+  if (normalized === 'WAYSTONE') {
+    return lang === 'vi' ? 'TRỤ DỊCH CHUYỂN' : 'WAYSTONE';
+  }
+  if (normalized === 'DEN') {
+    const isRift = Boolean(entity?.isRift) || (entity?.coordinates?.y ?? 64) < 50;
+    return isRift
+      ? lang === 'vi'
+        ? 'RÃNH NỨT // HANG ĐỘNG'
+        : 'RIFT // CAVE'
+      : lang === 'vi'
+      ? 'Ổ QUÁI // MẶT ĐẤT'
+      : 'DEN // SURFACE';
+  }
+  if (normalized === 'ZONE') {
+    return lang === 'vi' ? 'VÙNG QUÁI' : 'MONSTER ZONE';
+  }
+  return humanizeFallbackId(normalized);
+}
+
+export function formatVisitFeeLocalized(visitFee, lang = 'vi') {
+  if (!visitFee) return lang === 'vi' ? '0 Đồng' : '0 Coins';
+  const raw = Number(visitFee.raw ?? 0);
+  const formatted = String(visitFee.formatted || '').trim();
+  if (lang === 'vi') {
+    return formatted || `${raw.toLocaleString('vi-VN')} Đồng`;
+  }
+  if (!formatted) {
+    return `${raw.toLocaleString('en-US')} ${raw === 1 ? 'Coin' : 'Coins'}`;
+  }
+  return formatted.replace(/Đồng/gi, raw === 1 ? 'Coin' : 'Coins');
+}
+
 export function getZoneLocalizedName(configId, growthStage = 1, lang = 'vi') {
   const key = String(configId || '').toLowerCase().trim();
   const entry = ZONE_CONFIG_TRANSLATIONS[key];
-  if (!entry) return humanizeFallbackId(configId || 'Vùng Quái');
+  if (!entry) return humanizeFallbackId(configId || (lang === 'vi' ? 'Vùng Quái' : 'Monster Zone'));
   const names = entry[lang] || entry.vi;
   const idx = Math.min(names.length - 1, Math.max(0, Number(growthStage || 1) - 1));
   return names[idx];
@@ -165,7 +328,7 @@ export function getZoneLocalizedName(configId, growthStage = 1, lang = 'vi') {
 export function getFamilyLocalizedName(familyOrZoneId, lang = 'vi') {
   const key = String(familyOrZoneId || '').toLowerCase().trim();
   const entry = FAMILY_TRANSLATIONS[key];
-  if (!entry) return humanizeFallbackId(familyOrZoneId || 'Hệ Sinh Thái');
+  if (!entry) return humanizeFallbackId(familyOrZoneId || (lang === 'vi' ? 'Hệ Sinh Thái' : 'Ecosystem'));
   return entry[lang] || entry.vi;
 }
 
@@ -175,7 +338,6 @@ export function getMobLocalizedName(mobId, lang = 'vi') {
   const entry = MOB_TRANSLATIONS[key];
   if (entry) return entry[lang] || entry.vi;
 
-  // Nếu backend đã trả về tiếng Việt có dấu thì giữ nguyên, chỉ đổi nếu là raw ID tiếng Anh/không dấu
   if (/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(raw)) {
     return raw;
   }

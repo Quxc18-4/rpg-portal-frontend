@@ -2,18 +2,25 @@ import { useState } from 'react';
 import DataTable from '../../../components/ui/DataTable';
 import StatusTag from '../../../components/ui/StatusTag';
 import WorldTableToolbar from './WorldTableToolbar';
+import {
+  getDenStateLocalizedLabel,
+  getDenTierLocalizedName,
+  getDenTypeLocalizedLabel,
+} from '../../../utils/worldLocalization.util';
 
 const PAGE_SIZE = 10;
 
-function formatCountdown(ms) {
+function formatCountdown(ms, lang = 'vi') {
   const totalSec = Math.max(0, Math.floor(Number(ms || 0) / 1000));
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
   if (mins >= 60) {
     const hrs = Math.floor(mins / 60);
-    return `${hrs}h ${mins % 60}m`;
+    return lang === 'vi' ? `${hrs}g ${mins % 60}p` : `${hrs}h ${mins % 60}m`;
   }
-  return `${mins}m ${String(secs).padStart(2, '0')}s`;
+  return lang === 'vi'
+    ? `${mins}p ${String(secs).padStart(2, '0')}s`
+    : `${mins}m ${String(secs).padStart(2, '0')}s`;
 }
 
 export default function WorldDensTab({
@@ -37,7 +44,8 @@ export default function WorldDensTab({
       return false;
     }
     if (!q) return true;
-    const haystack = `${d.localizedMob} ${d.mobType} ${d.tier} ${d.level} ${d.coordinates.x} ${d.coordinates.z}`.toLowerCase();
+    const tierLocalized = getDenTierLocalizedName(d.tier, lang);
+    const haystack = `${d.localizedMob} ${d.mobType} ${d.tier} ${tierLocalized} ${d.level} ${d.coordinates.x} ${d.coordinates.z}`.toLowerCase();
     return haystack.includes(q);
   });
 
@@ -62,7 +70,7 @@ export default function WorldDensTab({
         <div className="space-y-1 font-mono text-xs">
           <div className="flex items-center gap-1.5 whitespace-nowrap">
             <StatusTag
-              label={row.isRift ? 'RIFT (CAVE)' : 'DEN (SURFACE)'}
+              label={getDenTypeLocalizedLabel(row.isRift, lang, { includeLayer: true })}
               variant={row.isRift ? 'crimson' : 'amber'}
             />
             <span className="font-sans text-sm font-bold text-ink-primary">
@@ -70,7 +78,9 @@ export default function WorldDensTab({
             </span>
           </div>
           <div className="text-[11px] text-ink-secondary">
-            Tier: {row.tier} • Lv.{row.level} • Aura 150m
+            {lang === 'vi'
+              ? `Hạng: ${getDenTierLocalizedName(row.tier, lang)} • Cấp ${row.level} • Bán kính 150m`
+              : `Tier: ${getDenTierLocalizedName(row.tier, lang)} • Lv.${row.level} • Aura 150m`}
           </div>
         </div>
       ),
@@ -82,11 +92,11 @@ export default function WorldDensTab({
       render: (row) => (
         <div className="space-y-1 font-mono text-xs tabular-nums whitespace-nowrap">
           <StatusTag
-            label={row.state}
+            label={getDenStateLocalizedLabel(row.state, lang)}
             variant={row.state === 'ACTIVE' ? 'crimson' : 'neutral'}
           />
           <div className="text-[11px] text-accent-amber">
-            {formatCountdown(row.remainingMs)}
+            {formatCountdown(row.remainingMs, lang)}
           </div>
         </div>
       ),
@@ -178,6 +188,9 @@ export default function WorldDensTab({
           rows={paginatedRows}
           rowKey={(row, idx) => row.id || idx}
           loading={loading}
+          emptyText={
+            lang === 'vi' ? '[KHÔNG CÓ Ổ QUÁI HAY RÃNH NỨT NÀO]' : '[NO ACTIVE DENS OR RIFTS]'
+          }
         />
       </div>
     </div>

@@ -2,7 +2,11 @@ import { useState } from 'react';
 import DataTable from '../../../components/ui/DataTable';
 import StatusTag from '../../../components/ui/StatusTag';
 import WorldTableToolbar from './WorldTableToolbar';
-import { getZoneRadiusByStage } from '../../../utils/worldLocalization.util';
+import {
+  getLayerLocalizedLabel,
+  getZoneRadiusByStage,
+  getZoneStateLocalizedLabel,
+} from '../../../utils/worldLocalization.util';
 
 const PAGE_SIZE = 10;
 
@@ -28,15 +32,17 @@ function getKilledCount(zone) {
   return Number(zone?.progress ?? zone?.killCount ?? zone?.currentKills) || 0;
 }
 
-function formatCountdown(ms) {
+function formatCountdown(ms, lang = 'vi') {
   const totalSec = Math.max(0, Math.floor(Number(ms || 0) / 1000));
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
   if (mins >= 60) {
     const hrs = Math.floor(mins / 60);
-    return `${hrs}h ${mins % 60}m`;
+    return lang === 'vi' ? `${hrs}g ${mins % 60}p` : `${hrs}h ${mins % 60}m`;
   }
-  return `${mins}m ${String(secs).padStart(2, '0')}s`;
+  return lang === 'vi'
+    ? `${mins}p ${String(secs).padStart(2, '0')}s`
+    : `${mins}m ${String(secs).padStart(2, '0')}s`;
 }
 
 export default function WorldZonesTab({
@@ -87,14 +93,24 @@ export default function WorldZonesTab({
           <div className="space-y-1 font-mono text-xs">
             <div className="flex items-center gap-1.5 whitespace-nowrap">
               <StatusTag
-                label={isCave ? 'CAVE (Y<50)' : 'SURFACE'}
+                label={getLayerLocalizedLabel(row.layer, lang, { includeDepth: isCave })}
                 variant={isCave ? 'neutral' : 'crimson'}
               />
               <span className="font-sans text-sm font-bold text-ink-primary">
                 {row.localizedName}
               </span>
-              {row.vipExclusive && <StatusTag label="VIP INTEL" variant="amber" />}
-              {row.hasActiveBoss && <StatusTag label="BOSS ACTIVE" variant="crimson" />}
+              {row.vipExclusive && (
+                <StatusTag
+                  label={lang === 'vi' ? 'TÌNH BÁO VIP' : 'VIP INTEL'}
+                  variant="amber"
+                />
+              )}
+              {row.hasActiveBoss && (
+                <StatusTag
+                  label={lang === 'vi' ? 'BOSS XUẤT HIỆN' : 'BOSS ACTIVE'}
+                  variant="crimson"
+                />
+              )}
             </div>
             <div className="text-[11px] text-ink-secondary">{row.localizedFamily}</div>
           </div>
@@ -103,7 +119,7 @@ export default function WorldZonesTab({
     },
     {
       key: 'level',
-      width: '215px',
+      width: '195px',
       header: lang === 'vi' ? 'CẤP ĐỘ // THÀNH CHÍNH' : 'LEVEL // NEAREST TOWN',
       render: (row) => (
         <div className="space-y-1 font-mono text-xs tabular-nums whitespace-nowrap">
@@ -121,7 +137,7 @@ export default function WorldZonesTab({
     },
     {
       key: 'stage',
-      width: '225px',
+      width: '295px',
       header: lang === 'vi' ? 'GIAI ĐOẠN // TIẾN ĐỘ' : 'STAGE // PROGRESS',
       render: (row) => {
         const isDead = row.state === 'DEAD_ZONE';
@@ -134,11 +150,13 @@ export default function WorldZonesTab({
           <div className="space-y-1.5 font-mono text-xs tabular-nums">
             <div className="flex items-center justify-between gap-2 whitespace-nowrap">
               <StatusTag
-                label={isDead ? 'DEAD_ZONE (15m)' : `${row.state} // STAGE ${row.growthStage}`}
+                label={getZoneStateLocalizedLabel(row.state, row.growthStage, lang, {
+                  includeDuration: isDead,
+                })}
                 variant={isDead ? 'neutral' : row.growthStage >= 4 ? 'crimson' : 'amber'}
               />
               {!isDead && (
-                <span className="text-[11px] font-bold text-ink-primary">
+                <span className="shrink-0 text-[11px] font-bold text-ink-primary">
                   {currentKills} / {targetKills}
                 </span>
               )}
@@ -146,7 +164,10 @@ export default function WorldZonesTab({
             {isDead ? (
               <div className="text-[11px] text-ink-secondary whitespace-nowrap">
                 {respawnMs
-                  ? `${lang === 'vi' ? 'Tan biến sau' : 'Despawns in'}: ${formatCountdown(respawnMs)}`
+                  ? `${lang === 'vi' ? 'Tan biến sau' : 'Despawns in'}: ${formatCountdown(
+                      respawnMs,
+                      lang
+                    )}`
                   : lang === 'vi'
                   ? 'Đang tái tạo...'
                   : 'Regenerating...'}
@@ -165,7 +186,7 @@ export default function WorldZonesTab({
     },
     {
       key: 'coords',
-      width: '145px',
+      width: '155px',
       cellClassName: 'whitespace-nowrap',
       header: lang === 'vi' ? 'TỌA ĐỘ' : 'COORDINATES',
       render: (row) => (
@@ -246,6 +267,9 @@ export default function WorldZonesTab({
           rows={paginatedRows}
           rowKey={(row, idx) => row.id || idx}
           loading={loading}
+          emptyText={
+            lang === 'vi' ? '[KHÔNG CÓ DỮ LIỆU VÙNG QUÁI]' : '[NO MATCHING MONSTER ZONES]'
+          }
         />
       </div>
     </div>

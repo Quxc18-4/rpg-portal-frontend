@@ -511,10 +511,11 @@ export default function WorldRadarCanvas({
 
       if (zoom >= 0.14 || isSelected) {
         ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        const stagePrefix = lang === 'vi' ? `GĐ${stage}` : `S${stage}`;
         const compactLabel =
           zoom >= 0.75
-            ? `S${stage} Lv.${z.level} • ${z.localizedName || z.displayName}`
-            : `S${stage} • Lv.${z.level}`;
+            ? `${stagePrefix} Lv.${z.level} • ${z.localizedName || z.displayName}`
+            : `${stagePrefix} • Lv.${z.level}`;
 
         const labelY = isCave ? item.sy + 14 : item.sy - 11;
         drawCenteredLabel(ctx, compactLabel, item.sx, labelY, isDead ? '#52525B' : palette.text);
@@ -552,10 +553,17 @@ export default function WorldRadarCanvas({
       ctx.stroke();
 
       ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      const denKindText = isRift
+        ? lang === 'vi'
+          ? 'RÃNH NỨT'
+          : 'RIFT'
+        : lang === 'vi'
+        ? 'Ổ QUÁI'
+        : 'DEN';
       const denLabel =
         zoom >= 0.75
-          ? `${isRift ? 'RIFT' : 'DEN'} Lv.${den.level} • ${den.localizedMob || den.mobType || ''}`
-          : `${isRift ? 'RIFT' : 'DEN'} • Lv.${den.level}`;
+          ? `${denKindText} Lv.${den.level} • ${den.localizedMob || den.mobType || ''}`
+          : `${denKindText} • Lv.${den.level}`;
       drawCenteredLabel(ctx, denLabel, item.sx, isRift ? item.sy + 14 : item.sy - 12, '#B91C1C');
     }
 
@@ -586,7 +594,14 @@ export default function WorldRadarCanvas({
 
       if (zoom >= 0.25 || isSelected) {
         ctx.font = 'bold 10px "JetBrains Mono", monospace';
-        const wsTag = ws.accessLevel === 'PRIVATE' ? '[WS-PVT]' : '[WS]';
+        const wsTag =
+          ws.accessLevel === 'PRIVATE'
+            ? lang === 'vi'
+              ? '[TRỤ-RIÊNG]'
+              : '[WS-PVT]'
+            : lang === 'vi'
+            ? '[TRỤ]'
+            : '[WS]';
         drawCenteredLabel(
           ctx,
           `${wsTag} ${ws.customName || ws.waystoneId}`,
@@ -627,9 +642,16 @@ export default function WorldRadarCanvas({
       ctx.strokeRect(item.sx - 4.5, item.sy - 4.5, 9, 9);
 
       ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      const szTag = sz.isOutpost
+        ? lang === 'vi'
+          ? '[TIỀN ĐỒN]'
+          : '[OUTPOST]'
+        : lang === 'vi'
+        ? '[THÀNH CHÍNH]'
+        : '[TOWN]';
       drawCenteredLabel(
         ctx,
-        `${sz.isOutpost ? '[OUTPOST]' : '[TOWN]'} ${sz.displayName}`,
+        `${szTag} ${sz.displayName}`,
         item.sx,
         item.sy - 13,
         '#A16207'
@@ -655,11 +677,19 @@ export default function WorldRadarCanvas({
         hoveredPin.displayName ||
         hoveredPin.customName ||
         hoveredPin.id;
+      const stagePrefix = lang === 'vi' ? 'GĐ' : 'S';
+      const denKindText = hoveredPin.isRift
+        ? lang === 'vi'
+          ? 'RÃNH NỨT'
+          : 'RIFT'
+        : lang === 'vi'
+        ? 'Ổ QUÁI'
+        : 'DEN';
       const badgeText =
         hoveredPin.kind === 'ZONE'
-          ? `[S${hoveredPin.growthStage} • Lv.${hoveredPin.level} • ${getTerritoryRadius(hoveredPin, 'ZONE')}m] ${title}`
+          ? `[${stagePrefix}${hoveredPin.growthStage} • Lv.${hoveredPin.level} • ${getTerritoryRadius(hoveredPin, 'ZONE')}m] ${title}`
           : hoveredPin.kind === 'DEN'
-          ? `[${hoveredPin.isRift ? 'RIFT' : 'DEN'} • Lv.${hoveredPin.level} • 150m] ${title}`
+          ? `[${denKindText} • Lv.${hoveredPin.level} • 150m] ${title}`
           : title;
 
       ctx.font = 'bold 11px "JetBrains Mono", monospace';
@@ -815,7 +845,7 @@ export default function WorldRadarCanvas({
       >
         <div className="flex flex-wrap items-center gap-2 tabular-nums">
           <span className="font-bold text-ink-primary">
-            [CURSOR: X={hoverCoords.x}, Z={hoverCoords.z}]
+            [{lang === 'vi' ? 'CON TRỎ' : 'CURSOR'}: X={hoverCoords.x}, Z={hoverCoords.z}]
           </span>
           <span className="text-[11px] text-ink-secondary">
             | {lang === 'vi' ? 'TỶ LỆ' : 'SCALE'}:{' '}
@@ -903,7 +933,9 @@ export default function WorldRadarCanvas({
 
         <div className="pointer-events-none absolute bottom-3 left-3 rounded-none border border-border-strong bg-surface/95 px-2.5 py-1 text-[10px] font-bold text-ink-primary tabular-nums">
           <div className="mb-1 h-1.5 w-[100px] border-x-2 border-b-2 border-ink-primary" />
-          <span>100 PX = {scaleBlocks} BLOCKS</span>
+          <span>
+            100 PX = {scaleBlocks} {lang === 'vi' ? 'BLOCK' : 'BLOCKS'}
+          </span>
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import DataTable from '../../../components/ui/DataTable';
 import StatusTag from '../../../components/ui/StatusTag';
 import WorldTableToolbar from './WorldTableToolbar';
+import { getSafezoneTypeLocalizedLabel } from '../../../utils/worldLocalization.util';
 
 const PAGE_SIZE = 10;
 
@@ -18,7 +19,8 @@ export default function WorldSafezonesTab({
   const q = searchQuery.trim().toLowerCase();
   const filtered = safezones.filter((sz) => {
     if (!q) return true;
-    return `${sz.displayName} ${sz.id}`.toLowerCase().includes(q);
+    const categoryLabel = getSafezoneTypeLocalizedLabel(sz.isOutpost, lang);
+    return `${sz.displayName} ${sz.id} ${categoryLabel}`.toLowerCase().includes(q);
   });
 
   const sorted = [...filtered].sort((a, b) => {
@@ -39,8 +41,8 @@ export default function WorldSafezonesTab({
       render: (row) => (
         <div className="flex items-center gap-2 font-mono text-xs whitespace-nowrap">
           <StatusTag
-            label={row.isOutpost ? 'OUTPOST' : 'MAIN TOWN'}
-            variant="emerald"
+            label={getSafezoneTypeLocalizedLabel(row.isOutpost, lang)}
+            variant={row.isOutpost ? 'amber' : 'emerald'}
           />
           <span className="font-sans text-sm font-bold text-ink-primary">{row.displayName}</span>
         </div>
@@ -52,7 +54,9 @@ export default function WorldSafezonesTab({
       cellClassName: 'whitespace-nowrap',
       header: lang === 'vi' ? 'BÁN KÍNH BẢO VỆ' : 'RADIUS',
       render: (row) => (
-        <span className="font-mono text-xs font-bold tabular-nums">{row.radius} blocks</span>
+        <span className="font-mono text-xs font-bold tabular-nums">
+          {row.radius} {lang === 'vi' ? 'block' : 'blocks'}
+        </span>
       ),
     },
     {
@@ -93,7 +97,9 @@ export default function WorldSafezonesTab({
           setSearchQuery(val);
           setPage(1);
         }}
-        searchPlaceholder={lang === 'vi' ? 'Tìm thành chính hoặc tiền đồn...' : 'Search town or outpost...'}
+        searchPlaceholder={
+          lang === 'vi' ? 'Tìm thành chính hoặc tiền đồn...' : 'Search town or outpost...'
+        }
         sortMode={sortMode}
         onSortChange={(val) => {
           setSortMode(val);
@@ -102,7 +108,7 @@ export default function WorldSafezonesTab({
         sortOptions={[
           {
             value: 'TOWNS_FIRST',
-            label: lang === 'vi' ? 'ƯU TIÊN: THÀNH CHÍNH (TOWN)' : 'SORT: MAIN TOWNS FIRST',
+            label: lang === 'vi' ? 'ƯU TIÊN: THÀNH CHÍNH' : 'SORT: MAIN TOWNS FIRST',
           },
           {
             value: 'RADIUS_DESC',
@@ -125,6 +131,9 @@ export default function WorldSafezonesTab({
           rows={paginatedRows}
           rowKey={(row, idx) => row.id || idx}
           loading={loading}
+          emptyText={
+            lang === 'vi' ? '[KHÔNG CÓ DỮ LIỆU KHU AN TOÀN]' : '[NO SAFEZONE RECORDS]'
+          }
         />
       </div>
     </div>
