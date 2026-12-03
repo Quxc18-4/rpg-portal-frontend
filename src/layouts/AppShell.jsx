@@ -37,7 +37,7 @@ export default function AppShell() {
       : 'animate-page-next';
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-canvas text-ink-primary">
+    <div className="min-h-screen overflow-x-clip bg-canvas text-ink-primary">
       <TopNavBar />
       <main
         key={location.pathname}

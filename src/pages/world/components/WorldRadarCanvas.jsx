@@ -6,7 +6,6 @@ const MAX_ZOOM = 4.0;
 const DEN_SUPPRESSION_RADIUS = 150;
 const DEFAULT_WAYSTONE_RADIUS = 50;
 
-// Mã màu Zone theo Stage: Trắng Bạc -> Xanh Lá -> Xanh Dương -> Tím
 const STAGE_PALETTE = {
   1: {
     fill: 'rgba(255, 255, 255, 0.72)',
@@ -95,19 +94,15 @@ function drawTacticalLockReticle(ctx, sx, sy, size = 14) {
   ctx.strokeStyle = '#141416';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  // Góc trên trái
   ctx.moveTo(sx - size, sy - size + arm);
   ctx.lineTo(sx - size, sy - size);
   ctx.lineTo(sx - size + arm, sy - size);
-  // Góc trên phải
   ctx.moveTo(sx + size - arm, sy - size);
   ctx.lineTo(sx + size, sy - size);
   ctx.lineTo(sx + size, sy - size + arm);
-  // Góc dưới phải
   ctx.moveTo(sx + size, sy + size - arm);
   ctx.lineTo(sx + size, sy + size);
   ctx.lineTo(sx + size - arm, sy + size);
-  // Góc dưới trái
   ctx.moveTo(sx - size + arm, sy + size);
   ctx.lineTo(sx - size, sy + size);
   ctx.lineTo(sx - size, sy + size - arm);
@@ -129,6 +124,7 @@ export default function WorldRadarCanvas({
 }) {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
+  const toolbarRef = useRef(null);
   const offscreenRef = useRef(null);
   const animRef = useRef(null);
   const dragRef = useRef({
@@ -144,7 +140,7 @@ export default function WorldRadarCanvas({
   const [isDragging, setIsDragging] = useState(false);
   const [hoverCoords, setHoverCoords] = useState({ x: 0, z: 0 });
   const [hoveredPin, setHoveredPin] = useState(null);
-  const [canvasSize, setCanvasSize] = useState({ width: 1100, height: 680 });
+  const [canvasSize, setCanvasSize] = useState({ width: 960, height: 640 });
 
   const viewStateRef = useRef({ camera, canvasSize });
   useEffect(() => {
@@ -223,14 +219,21 @@ export default function WorldRadarCanvas({
     if (!el) return undefined;
 
     const updateSize = (rectWidth) => {
-      const w = Math.max(360, Math.floor(rectWidth));
-      const h = isFullscreen
-        ? Math.max(480, window.innerHeight - 135)
-        : Math.max(440, Math.min(760, window.innerHeight - 165));
-      setCanvasSize({ width: w, height: h });
+      const rect = el.getBoundingClientRect();
+      const w = Math.max(340, Math.floor(rectWidth || rect.width));
+      const toolbarH = toolbarRef.current?.offsetHeight || 38;
+      const bottomPad = isFullscreen ? 14 : 20;
+      const availableH = window.innerHeight - rect.top - toolbarH - bottomPad;
+      const h = Math.max(460, Math.floor(availableH));
+
+      setCanvasSize((prev) =>
+        prev.width === w && prev.height === h ? prev : { width: w, height: h }
+      );
     };
 
-    updateSize(el.getBoundingClientRect().width);
+    const rafId = window.requestAnimationFrame(() => updateSize());
+    const handleWindowResize = () => updateSize();
+    window.addEventListener('resize', handleWindowResize);
 
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -238,7 +241,12 @@ export default function WorldRadarCanvas({
       }
     });
     observer.observe(el);
-    return () => observer.disconnect();
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', handleWindowResize);
+      observer.disconnect();
+    };
   }, [isFullscreen]);
 
   useEffect(() => {
@@ -318,11 +326,9 @@ export default function WorldRadarCanvas({
 
     const { x: camX, z: camZ, zoom } = camera;
 
-    // 1. Nền giấy chiến thuật
     ctx.fillStyle = '#F4F3EF';
     ctx.fillRect(0, 0, width, height);
 
-    // 2. Lưới tọa độ block
     const gridStep = getNiceGridStep(zoom);
     const minWorldX = camX - width / (2 * zoom);
     const maxWorldX = camX + width / (2 * zoom);
@@ -460,7 +466,6 @@ export default function WorldRadarCanvas({
       ctx.restore();
     };
 
-    // --- LỚP 4: ZONES ---
     const higherThanZones = [...rank1Safezones, ...rank2Waystones, ...rank3Dens];
     for (const item of rank4Zones) {
       const z = item.raw;
@@ -516,7 +521,6 @@ export default function WorldRadarCanvas({
       }
     }
 
-    // --- LỚP 3: DEN & RIFT ---
     const higherThanDens = [...rank1Safezones, ...rank2Waystones];
     for (const item of rank3Dens) {
       const den = item.raw;
@@ -555,7 +559,6 @@ export default function WorldRadarCanvas({
       drawCenteredLabel(ctx, denLabel, item.sx, isRift ? item.sy + 14 : item.sy - 12, '#B91C1C');
     }
 
-    // --- LỚP 2: WAYSTONE ---
     for (const item of rank2Waystones) {
       const ws = item.raw;
       const isSelected = selectedEntity?.kind === 'WAYSTONE' && selectedEntity?.id === ws.id;
@@ -594,7 +597,6 @@ export default function WorldRadarCanvas({
       }
     }
 
-    // --- LỚP 1: SAFEZONE ---
     for (const item of rank1Safezones) {
       const sz = item.raw;
       const isSelected = selectedEntity?.kind === 'SAFEZONE' && selectedEntity?.id === sz.id;
@@ -634,13 +636,11 @@ export default function WorldRadarCanvas({
       );
     }
 
-    // Khung khóa mục tiêu 4 góc sắc cạnh
     if (selectedEntity?.coordinates) {
       const { sx, sy } = worldToScreen(selectedEntity.coordinates.x, selectedEntity.coordinates.z);
       drawTacticalLockReticle(ctx, sx, sy, 15);
     }
 
-    // Thẻ tên đầy đủ khi di chuột trực tiếp qua tâm điểm
     if (hoveredPin?.coordinates) {
       const { sx, sy } = worldToScreen(hoveredPin.coordinates.x, hoveredPin.coordinates.z);
       ctx.save();
@@ -808,8 +808,11 @@ export default function WorldRadarCanvas({
       ref={containerRef}
       className="rounded-none border-2 border-border-strong bg-surface font-mono text-xs"
     >
-      {/* Thanh điều khiển Radar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-subheader px-3 py-2">
+      {/* Thanh điều khiển Radar gọn 1 tầng duy nhất */}
+      <div
+        ref={toolbarRef}
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-subheader px-3 py-1.5"
+      >
         <div className="flex flex-wrap items-center gap-2 tabular-nums">
           <span className="font-bold text-ink-primary">
             [CURSOR: X={hoverCoords.x}, Z={hoverCoords.z}]
@@ -879,25 +882,6 @@ export default function WorldRadarCanvas({
                 : '[FULLSCREEN]'}
             </button>
           )}
-        </div>
-      </div>
-
-      {/* Thanh chú giải ký hiệu */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-canvas px-3 py-1.5 text-[11px]">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="font-bold text-[#A16207]">[■ SAFEZONE]</span>
-          <span className="font-bold text-[#0284C7]">[◆ WAYSTONE]</span>
-          <span className="font-bold text-[#DC2626]">[▲ DEN / ▼ RIFT (150m)]</span>
-          <span className="font-bold text-[#475569]">[S1: 50m]</span>
-          <span className="font-bold text-[#16A34A]">[S2: 100m]</span>
-          <span className="font-bold text-[#2563EB]">[S3: 150m]</span>
-          <span className="font-bold text-[#7C3AED]">[S4: 200m]</span>
-          <span className="font-bold text-ink-primary">
-            {lang === 'vi' ? '[■ MẶT ĐẤT: NỀN TRƠN]' : '[■ SURFACE: SOLID]'}
-          </span>
-          <span className="font-bold text-ink-secondary">
-            {lang === 'vi' ? '[□ HANG ĐỘNG: CHẤM BI + VIỀN KÉP]' : '[□ CAVE: DOTS + DOUBLE DASH]'}
-          </span>
         </div>
       </div>
 

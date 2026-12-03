@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { worldApi } from '../../api/services/world.api';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -6,6 +6,7 @@ import { useLanguage } from '../../hooks/useLanguage';
 import {
   getFamilyLocalizedName,
   getMobLocalizedName,
+  getWorldLocalizedName,
   getZoneLocalizedName,
   resolveNearestMainCity,
 } from '../../utils/worldLocalization.util';
@@ -29,13 +30,10 @@ export default function WorldAtlasPage() {
     dens: true,
     waystones: true,
   });
-  const [activeTab, setActiveTab] = useState('ZONES');
+  const [activeView, setActiveView] = useState('RADAR');
   const [selectedEntity, setSelectedEntity] = useState(null);
   const [focusTarget, setFocusTarget] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-
-  const radarSectionRef = useRef(null);
-  const tableSectionRef = useRef(null);
 
   useEffect(() => {
     if (!isFullscreen) return undefined;
@@ -136,17 +134,6 @@ export default function WorldAtlasPage() {
     return matchesLayer(ws.coordinates.layer);
   });
 
-  // Cuộn mép trên khung Bảng dữ liệu chạm sát đỉnh màn hình để khuất hoàn toàn Radar Map
-  const handleSelectSubTab = (tabKey) => {
-    setActiveTab(tabKey);
-    requestAnimationFrame(() => {
-      if (!tableSectionRef.current) return;
-      const rect = tableSectionRef.current.getBoundingClientRect();
-      const targetScrollY = Math.max(0, window.scrollY + rect.top);
-      window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
-    });
-  };
-
   const allTerritoriesForInspector = [
     ...filteredSafezones.map((s) => ({ ...s, kind: 'SAFEZONE' })),
     ...filteredWaystones.map((w) => ({ ...w, kind: 'WAYSTONE' })),
@@ -154,7 +141,6 @@ export default function WorldAtlasPage() {
     ...filteredZones.map((z) => ({ ...z, kind: 'ZONE' })),
   ];
 
-  // Cuộn vừa khít khung Radar Map vào trọn 1 màn hình khi bấm [BẢN ĐỒ]
   const handleLocateOnMap = (entity, kind) => {
     const coords = entity.coordinates;
     const targetWorld = entity.world || coords?.world;
@@ -162,19 +148,24 @@ export default function WorldAtlasPage() {
       setSelectedWorld(targetWorld);
     }
     setLayerFilter('ALL');
+
+    const layerKeyMap = {
+      SAFEZONE: 'safezones',
+      ZONE: 'zones',
+      DEN: 'dens',
+      WAYSTONE: 'waystones',
+    };
+    const targetLayerKey = layerKeyMap[kind];
+    if (targetLayerKey) {
+      setShowLayers((prev) => ({ ...prev, [targetLayerKey]: true }));
+    }
+
     setSelectedEntity({ ...entity, kind });
     if (coords) {
       setFocusTarget({ x: coords.x, z: coords.z, ts: Date.now() });
     }
-    requestAnimationFrame(() => {
-      if (!radarSectionRef.current) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      const rect = radarSectionRef.current.getBoundingClientRect();
-      const targetScrollY = Math.max(0, window.scrollY + rect.top - 12);
-      window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
-    });
+    setActiveView('RADAR');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSyncAll = () => {
@@ -191,20 +182,65 @@ export default function WorldAtlasPage() {
       }`
     : 'none';
 
+  const viewTabs = [
+    {
+      key: 'RADAR',
+      label: lang === 'vi' ? 'BẢN ĐỒ RADAR' : 'RADAR MAP',
+    },
+    {
+      key: 'ZONES',
+      label: `${lang === 'vi' ? 'VÙNG QUÁI' : 'ZONES'} (${filteredZones.length})`,
+    },
+    {
+      key: 'DENS',
+      label: `${lang === 'vi' ? 'Ổ QUÁI & RÃNH NỨT' : 'DENS & RIFTS'} (${filteredDens.length})`,
+    },
+    {
+      key: 'ECOSYSTEMS',
+      label: `${lang === 'vi' ? 'HỆ SINH THÁI' : 'ECOSYSTEMS'} (${allEcosystems.length})`,
+    },
+    {
+      key: 'WAYSTONES',
+      label: `${lang === 'vi' ? 'TRỤ WAYSTONE' : 'WAYSTONES'} (${allWaystones.length})`,
+    },
+    {
+      key: 'SAFEZONES',
+      label: `${lang === 'vi' ? 'KHU AN TOÀN' : 'SAFEZONES'} (${filteredSafezones.length})`,
+    },
+  ];
+
   return (
-    <div className="animate-fade-slide-up space-y-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-border-strong bg-surface p-4">
+    <div className="animate-fade-slide-up space-y-2.5">
+      {/* Header chính */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-border-strong bg-surface px-4 py-2.5">
         <div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold uppercase text-accent-emerald">
-            <span>[WORLD ATLAS // TACTICAL RADAR &amp; ECOSYSTEMS]</span>
+            <span>
+              {lang === 'vi'
+                ? '[BẢN ĐỒ THẾ GIỚI // RADAR CHIẾN THUẬT & HỆ SINH THÁI]'
+                : '[WORLD ATLAS // TACTICAL RADAR & ECOSYSTEMS]'}
+            </span>
             {isVipIntelUnlocked ? (
-              <StatusTag label="VIP INTEL: STAGE 1-4" variant="amber" />
+              <StatusTag
+                label={
+                  lang === 'vi'
+                    ? 'TÌNH BÁO VIP: GIAI ĐOẠN 1-4'
+                    : 'VIP INTEL: STAGE 1-4'
+                }
+                variant="amber"
+              />
             ) : (
-              <StatusTag label="STANDARD INTEL: STAGE 3-4" variant="neutral" />
+              <StatusTag
+                label={
+                  lang === 'vi'
+                    ? 'TÌNH BÁO THƯỜNG: GIAI ĐOẠN 3-4'
+                    : 'STANDARD INTEL: STAGE 3-4'
+                }
+                variant="neutral"
+              />
             )}
           </div>
-          <h1 className="mt-0.5 text-lg font-bold text-ink-primary">
+          <h1 className="mt-0.5 text-base font-bold text-ink-primary sm:text-lg">
             {lang === 'vi'
               ? 'BẢN ĐỒ CHIẾN THUẬT & HỆ SINH THÁI THẾ GIỚI'
               : 'WORLD TACTICAL ATLAS & ECOSYSTEMS'}
@@ -219,7 +255,7 @@ export default function WorldAtlasPage() {
           >
             {worldOptions.map((w) => (
               <option key={w} value={w}>
-                WORLD: {w}
+                {lang === 'vi' ? 'THẾ GIỚI' : 'WORLD'}: {getWorldLocalizedName(w, lang)}
               </option>
             ))}
           </select>
@@ -227,8 +263,14 @@ export default function WorldAtlasPage() {
           <div className="flex rounded-none border border-border-strong bg-canvas">
             {[
               { key: 'ALL', label: lang === 'vi' ? 'TẤT CẢ TẦNG' : 'ALL LAYERS' },
-              { key: 'SURFACE', label: 'SURFACE (Y>=50)' },
-              { key: 'UNDERGROUND', label: 'CAVE / RIFT (Y<50)' },
+              {
+                key: 'SURFACE',
+                label: lang === 'vi' ? 'MẶT ĐẤT (Y>=50)' : 'SURFACE (Y>=50)',
+              },
+              {
+                key: 'UNDERGROUND',
+                label: lang === 'vi' ? 'HANG ĐỘNG (Y<50)' : 'CAVE / RIFT (Y<50)',
+              },
             ].map((item) => (
               <button
                 key={item.key}
@@ -257,11 +299,13 @@ export default function WorldAtlasPage() {
 
       {/* Banner VIP Intel */}
       {!isVipIntelUnlocked && hiddenLowStageCount > 0 && (
-        <div className="animate-fade-slide-up flex flex-wrap items-center justify-between gap-2 rounded-none border border-accent-amber bg-surface px-4 py-2.5 font-mono text-xs">
+        <div className="animate-fade-slide-up flex flex-wrap items-center justify-between gap-2 rounded-none border border-accent-amber bg-surface px-4 py-2 font-mono text-xs">
           <span className="text-ink-primary">
-            <strong className="text-accent-amber">[VIP INTEL]:</strong>{' '}
+            <strong className="text-accent-amber">
+              [{lang === 'vi' ? 'TÌNH BÁO VIP' : 'VIP INTEL'}]:
+            </strong>{' '}
             {lang === 'vi'
-              ? `Hiện có ${hiddenLowStageCount} Vùng quái sơ cấp (Stage 1 – 2) đang ẩn với tài khoản thường. Nâng cấp VIP để mở khóa toàn bộ dữ liệu định vị.`
+              ? `Hiện có ${hiddenLowStageCount} Vùng quái sơ cấp (Giai đoạn 1 – 2) đang ẩn với tài khoản thường. Nâng cấp VIP để mở khóa toàn bộ dữ liệu định vị.`
               : `${hiddenLowStageCount} early-stage Zones (Stage 1–2) are hidden for standard accounts. Upgrade to VIP to unlock full radar intel.`}
           </span>
           <Link
@@ -273,136 +317,189 @@ export default function WorldAtlasPage() {
         </div>
       )}
 
-      {/* Khối 1: Bản đồ Radar gọn trong 1 màn hình */}
-      <div
-        ref={radarSectionRef}
-        className={
-          isFullscreen ? 'fixed inset-0 z-50 flex flex-col bg-canvas p-3' : 'space-y-2'
-        }
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-border-strong bg-subheader px-4 py-2 font-mono text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-ink-primary">
-              [{lang === 'vi' ? 'LỚP HIỂN THỊ RADAR' : 'RADAR LAYERS'}]:
-            </span>
-            {[
-              { key: 'safezones', label: `SAFEZONES (${filteredSafezones.length})` },
-              { key: 'zones', label: `ZONES (${filteredZones.length})` },
-              { key: 'dens', label: `DENS & RIFTS (${filteredDens.length})` },
-              {
-                key: 'waystones',
-                label: `WAYSTONES (${filteredWaystones.filter((w) => w.coordinates).length})`,
-              },
-            ].map((toggle) => {
-              const active = showLayers[toggle.key];
-              return (
-                <label
-                  key={toggle.key}
-                  className={`flex cursor-pointer select-none items-center gap-1.5 rounded-none border px-2.5 py-1 font-bold transition-colors duration-150 ${
-                    active
-                      ? 'border-border-strong bg-surface text-ink-primary hover:bg-canvas'
-                      : 'border-border-subtle bg-canvas/70 text-ink-secondary hover:border-border-strong'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={active}
-                    onChange={(e) =>
-                      setShowLayers((prev) => ({ ...prev, [toggle.key]: e.target.checked }))
-                    }
-                  />
-                  <span>{toggle.label}</span>
-                </label>
-              );
-            })}
-          </div>
-
-          <span className="text-[11px] text-ink-secondary">
-            {lang === 'vi'
-              ? 'Bấm vào điểm/vòng tròn bất kỳ trên bản đồ để soi chi tiết'
-              : 'Click any marker or territory circle to inspect'}
-          </span>
-        </div>
-
-        <div className="relative">
-          <WorldRadarCanvas
-            safezones={showLayers.safezones ? filteredSafezones : []}
-            zones={showLayers.zones ? filteredZones : []}
-            dens={showLayers.dens ? filteredDens : []}
-            waystones={showLayers.waystones ? filteredWaystones : []}
-            selectedEntity={selectedEntity}
-            onSelectEntity={setSelectedEntity}
-            focusTarget={focusTarget}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={() => setIsFullscreen((v) => !v)}
-            lang={lang}
-          />
-
-          {selectedEntity && (
-            <div
-              key={inspectorKey}
-              className="animate-fade-slide-up mt-3 lg:absolute lg:top-24 lg:right-3 lg:mt-0 lg:w-88 lg:max-h-[calc(100%-115px)] lg:overflow-y-auto"
+      {/* Thanh điều hướng 6 chế độ */}
+      <div className="grid grid-cols-2 rounded-none border-2 border-border-strong bg-surface font-mono text-xs sm:grid-cols-3 lg:grid-cols-6">
+        {viewTabs.map((tab) => {
+          const isActive = activeView === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveView(tab.key)}
+              className={`cursor-pointer rounded-none border-b border-r border-border-strong px-2.5 py-2 text-center font-bold transition-colors duration-150 last:border-r-0 lg:border-b-0 ${
+                isActive
+                  ? 'bg-ink-primary text-white'
+                  : 'bg-surface text-ink-secondary hover:bg-subheader hover:text-ink-primary'
+              }`}
             >
-              <WorldInspectorPanel
-                entity={selectedEntity}
-                allTerritories={allTerritoriesForInspector}
-                onClose={() => setSelectedEntity(null)}
-                lang={lang}
-              />
-            </div>
-          )}
-        </div>
+              [{tab.label}]
+            </button>
+          );
+        })}
       </div>
 
-      {/* Khối 2: Bảng dữ liệu & Sub-header liền khối gọn trong 1 màn hình */}
-      <section ref={tableSectionRef} className="min-h-screen space-y-2.5 bg-canvas pt-3">
-        <div className="grid grid-cols-2 rounded-none border-2 border-border-strong bg-surface font-mono text-xs sm:grid-cols-3 lg:grid-cols-5">
-          {[
-            {
-              key: 'ZONES',
-              label: `${lang === 'vi' ? 'VÙNG QUÁI (ZONES)' : 'ZONES'} (${filteredZones.length})`,
-            },
-            {
-              key: 'DENS',
-              label: `${lang === 'vi' ? 'Ổ QUÁI & RÃNH NỨT' : 'DENS & RIFTS'} (${
-                filteredDens.length
-              })`,
-            },
-            {
-              key: 'ECOSYSTEMS',
-              label: `${lang === 'vi' ? 'HỆ SINH THÁI HỌ QUÁI' : 'MONSTER ECOSYSTEMS'} (${
-                allEcosystems.length
-              })`,
-            },
-            {
-              key: 'WAYSTONES',
-              label: `${lang === 'vi' ? 'TRỤ WAYSTONE' : 'WAYSTONES'} (${allWaystones.length})`,
-            },
-            {
-              key: 'SAFEZONES',
-              label: `${lang === 'vi' ? 'KHU AN TOÀN' : 'SAFEZONES'} (${filteredSafezones.length})`,
-            },
-          ].map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleSelectSubTab(tab.key)}
-                className={`cursor-pointer rounded-none border-b border-r border-border-strong px-3 py-2.5 text-center font-bold transition-colors duration-150 last:border-r-0 lg:border-b-0 ${
-                  isActive
-                    ? 'bg-ink-primary text-white'
-                    : 'bg-surface text-ink-secondary hover:bg-subheader hover:text-ink-primary'
-                }`}
-              >
-                [{tab.label}]
-              </button>
-            );
-          })}
-        </div>
+      {/* Khung làm việc thống nhất */}
+      {activeView === 'RADAR' ? (
+        <div
+          className={
+            isFullscreen
+              ? 'fixed inset-0 z-50 grid grid-cols-1 gap-2.5 bg-canvas p-3 lg:grid-cols-[1fr_330px]'
+              : 'grid grid-cols-1 items-start gap-2.5 lg:grid-cols-[1fr_320px]'
+          }
+        >
+          <div className="min-w-0">
+            <WorldRadarCanvas
+              safezones={showLayers.safezones ? filteredSafezones : []}
+              zones={showLayers.zones ? filteredZones : []}
+              dens={showLayers.dens ? filteredDens : []}
+              waystones={showLayers.waystones ? filteredWaystones : []}
+              selectedEntity={selectedEntity}
+              onSelectEntity={setSelectedEntity}
+              focusTarget={focusTarget}
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+              lang={lang}
+            />
+          </div>
 
-        <div key={activeTab} className="animate-fade-slide-up">
-          {activeTab === 'ZONES' && (
+          <aside className="flex flex-col gap-2.5 font-mono text-xs">
+            {/* 1. Công tắc Lớp hiển thị */}
+            <div className="rounded-none border-2 border-border-strong bg-surface p-2.5">
+              <div className="mb-2 flex items-center justify-between border-b border-border-subtle pb-1.5">
+                <span className="font-bold text-ink-primary">
+                  [{lang === 'vi' ? 'LỚP HIỂN THỊ RADAR' : 'RADAR LAYERS'}]
+                </span>
+                <span className="text-[10px] text-ink-secondary">
+                  {getWorldLocalizedName(selectedWorld, lang)}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  {
+                    key: 'safezones',
+                    label: lang === 'vi' ? 'KHU AN TOÀN' : 'SAFEZONES',
+                    count: filteredSafezones.length,
+                    accent: 'text-[#A16207]',
+                  },
+                  {
+                    key: 'zones',
+                    label: lang === 'vi' ? 'VÙNG QUÁI' : 'ZONES',
+                    count: filteredZones.length,
+                    accent: 'text-[#7C3AED]',
+                  },
+                  {
+                    key: 'dens',
+                    label: lang === 'vi' ? 'Ổ & RÃNH NỨT' : 'DENS & RIFTS',
+                    count: filteredDens.length,
+                    accent: 'text-[#DC2626]',
+                  },
+                  {
+                    key: 'waystones',
+                    label: lang === 'vi' ? 'TRỤ DỊCH CHUYỂN' : 'WAYSTONES',
+                    count: filteredWaystones.filter((w) => w.coordinates).length,
+                    accent: 'text-[#0284C7]',
+                  },
+                ].map((toggle) => {
+                  const active = showLayers[toggle.key];
+                  return (
+                    <label
+                      key={toggle.key}
+                      className={`flex cursor-pointer select-none items-center justify-between gap-1 rounded-none border px-2 py-1.5 text-[11px] font-bold transition-colors duration-150 ${
+                        active
+                          ? 'border-border-strong bg-canvas text-ink-primary'
+                          : 'border-border-subtle bg-surface text-ink-secondary opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 truncate">
+                        <input
+                          type="checkbox"
+                          checked={active}
+                          onChange={(e) =>
+                            setShowLayers((prev) => ({
+                              ...prev,
+                              [toggle.key]: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span className="truncate">{toggle.label}</span>
+                      </span>
+                      <span className={`tabular-nums ${active ? toggle.accent : ''}`}>
+                        {toggle.count}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Chú giải ký hiệu */}
+            <div className="rounded-none border border-border-strong bg-surface p-2.5 text-[11px]">
+              <div className="mb-1.5 border-b border-border-subtle pb-1 font-bold text-ink-primary">
+                [{lang === 'vi' ? 'CHÚ GIẢI KÝ HIỆU' : 'TACTICAL LEGEND'}]
+              </div>
+              <div className="grid grid-cols-2 gap-x-2 gap-y-1 font-bold">
+                <span className="text-[#A16207]">
+                  {lang === 'vi' ? '[■ KHU AN TOÀN]' : '[■ SAFEZONE]'}
+                </span>
+                <span className="text-[#0284C7]">
+                  {lang === 'vi' ? '[◆ TRỤ DỊCH CHUYỂN]' : '[◆ WAYSTONE]'}
+                </span>
+                <span className="col-span-2 text-[#DC2626]">
+                  {lang === 'vi'
+                    ? '[▲ Ổ QUÁI / ▼ RÃNH NỨT (150m)]'
+                    : '[▲ DEN / ▼ RIFT (150m)]'}
+                </span>
+                <span className="text-[#475569]">
+                  {lang === 'vi' ? '[GĐ1: 50m]' : '[S1: 50m]'}
+                </span>
+                <span className="text-[#16A34A]">
+                  {lang === 'vi' ? '[GĐ2: 100m]' : '[S2: 100m]'}
+                </span>
+                <span className="text-[#2563EB]">
+                  {lang === 'vi' ? '[GĐ3: 150m]' : '[S3: 150m]'}
+                </span>
+                <span className="text-[#7C3AED]">
+                  {lang === 'vi' ? '[GĐ4: 200m]' : '[S4: 200m]'}
+                </span>
+                <span className="col-span-2 border-t border-border-subtle pt-1 text-ink-primary">
+                  {lang === 'vi' ? '[■ MẶT ĐẤT: NỀN TRƠN]' : '[■ SURFACE: SOLID]'}
+                </span>
+                <span className="col-span-2 text-ink-secondary">
+                  {lang === 'vi'
+                    ? '[□ HANG ĐỘNG: CHẤM BI + VIỀN KÉP]'
+                    : '[□ CAVE: DOTS + DOUBLE DASH]'}
+                </span>
+              </div>
+            </div>
+
+            {/* 3. Khung Soi chi tiết mục tiêu */}
+            {selectedEntity ? (
+              <div key={inspectorKey} className="animate-fade-slide-up">
+                <WorldInspectorPanel
+                  entity={selectedEntity}
+                  allTerritories={allTerritoriesForInspector}
+                  onClose={() => setSelectedEntity(null)}
+                  lang={lang}
+                />
+              </div>
+            ) : (
+              <div className="rounded-none border border-dashed border-border-strong bg-subheader/60 p-3 text-[11px] text-ink-secondary">
+                <div className="font-bold text-ink-primary">
+                  [{lang === 'vi' ? 'CHƯA KHÓA MỤC TIÊU' : 'NO TARGET LOCKED'}]
+                </div>
+                <p className="mt-1 leading-relaxed">
+                  {lang === 'vi'
+                    ? 'Bấm vào tâm điểm hoặc vòng tròn lãnh thổ bất kỳ trên Radar để xem tọa độ, bán kính bảo vệ và chồng lấn khu vực.'
+                    : 'Click any marker or territory circle on the Radar to inspect coordinates, radius, and overlaps.'}
+                </p>
+              </div>
+            )}
+          </aside>
+        </div>
+      ) : (
+        <div key={activeView} className="animate-fade-slide-up">
+          {activeView === 'ZONES' && (
             <WorldZonesTab
               zones={filteredZones}
               loading={zonesLoading}
@@ -411,7 +508,7 @@ export default function WorldAtlasPage() {
             />
           )}
 
-          {activeTab === 'DENS' && (
+          {activeView === 'DENS' && (
             <WorldDensTab
               dens={filteredDens}
               loading={densLoading}
@@ -420,7 +517,7 @@ export default function WorldAtlasPage() {
             />
           )}
 
-          {activeTab === 'ECOSYSTEMS' && (
+          {activeView === 'ECOSYSTEMS' && (
             <WorldEcosystemsTab
               ecosystems={allEcosystems}
               loading={ecosystemsLoading}
@@ -428,7 +525,7 @@ export default function WorldAtlasPage() {
             />
           )}
 
-          {activeTab === 'WAYSTONES' && (
+          {activeView === 'WAYSTONES' && (
             <WorldWaystonesTab
               waystones={allWaystones}
               loading={waystonesLoading}
@@ -437,7 +534,7 @@ export default function WorldAtlasPage() {
             />
           )}
 
-          {activeTab === 'SAFEZONES' && (
+          {activeView === 'SAFEZONES' && (
             <WorldSafezonesTab
               safezones={filteredSafezones}
               loading={safezonesLoading}
@@ -446,7 +543,7 @@ export default function WorldAtlasPage() {
             />
           )}
         </div>
-      </section>
+      )}
     </div>
   );
 }

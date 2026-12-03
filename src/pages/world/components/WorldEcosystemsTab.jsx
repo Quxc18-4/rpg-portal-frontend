@@ -4,7 +4,7 @@ import { formatDateTime } from '../../../utils/date.util';
 import { getFamilyLocalizedName, getMobLocalizedName } from '../../../utils/worldLocalization.util';
 import WorldTableToolbar from './WorldTableToolbar';
 
-const PAGE_SIZE = 9;
+const MAX_GRID_SLOTS_PER_PAGE = 6;
 
 // Mốc sức chứa tối đa trích xuất trực tiếp từ All_camp.yml (key viết thường để khớp MongoDB)
 const SPECIES_MAX_POPULATION = {
@@ -106,6 +106,40 @@ function getAbundanceTier(pct, lang) {
   };
 }
 
+// Gom thẻ thông minh theo tổng sức chứa 6 ô lưới/trang (2 hàng x 3 cột)
+// Đưa thẻ cao (2 ô) lên đầu trang để CSS Grid tự động xếp thành 1 2 3 / 1 4 5
+function buildSmartEcosystemPages(items, maxSlots = MAX_GRID_SLOTS_PER_PAGE) {
+  if (items.length === 0) return [[]];
+
+  const buckets = [];
+  for (const item of items) {
+    const weight = item.isTallCard ? 2 : 1;
+    let placed = false;
+
+    for (const bucket of buckets) {
+      if (bucket.usedSlots + weight <= maxSlots) {
+        bucket.items.push(item);
+        bucket.usedSlots += weight;
+        placed = true;
+        break;
+      }
+    }
+
+    if (!placed) {
+      buckets.push({
+        usedSlots: weight,
+        items: [item],
+      });
+    }
+  }
+
+  return buckets.map((bucket) => {
+    const tallCards = bucket.items.filter((x) => x.isTallCard);
+    const normalCards = bucket.items.filter((x) => !x.isTallCard);
+    return [...tallCards, ...normalCards];
+  });
+}
+
 export default function WorldEcosystemsTab({
   ecosystems = [],
   loading = false,
@@ -131,11 +165,16 @@ export default function WorldEcosystemsTab({
       ? Math.max(0, Math.min(100, Math.round((totalCurrent / totalMax) * 1000) / 10))
       : 100;
 
+    // Họ quái từ 6 loài trở lên (hoặc tuyệt chủng + >=4 loài) tự động chiếm 2 hàng dọc
+    const isTallCard =
+      parsedSpecies.length >= 6 || (Boolean(eco.isExtinct) && parsedSpecies.length >= 4);
+
     return {
       ...eco,
       localizedFamily: getFamilyLocalizedName(eco.familyId || eco.id || eco._id, lang),
       parsedSpecies,
       familyPct,
+      isTallCard,
     };
   });
 
@@ -159,9 +198,10 @@ export default function WorldEcosystemsTab({
     return b.familyPct - a.familyPct;
   });
 
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const pages = buildSmartEcosystemPages(sorted, MAX_GRID_SLOTS_PER_PAGE);
+  const totalPages = Math.max(1, pages.length);
   const safePage = Math.min(page, totalPages);
-  const paginatedRows = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paginatedRows = pages[safePage - 1] || [];
   const transitionKey = `${q}|${sortMode}|${safePage}`;
 
   if (loading) {
@@ -173,7 +213,7 @@ export default function WorldEcosystemsTab({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <WorldTableToolbar
         searchQuery={searchQuery}
         onSearchChange={(val) => {
@@ -219,10 +259,11 @@ export default function WorldEcosystemsTab({
       ) : (
         <div
           key={transitionKey}
-          className="animate-fade-slide-up grid gap-4 font-mono text-xs tabular-nums md:grid-cols-2 lg:grid-cols-3"
+          className="animate-fade-slide-up grid grid-flow-dense gap-3 font-mono text-xs tabular-nums md:grid-cols-2 lg:grid-cols-3"
         >
           {paginatedRows.map((eco, cardIdx) => {
             const familyTier = getAbundanceTier(eco.familyPct, lang);
+            const useInnerTwoCols = eco.isTallCard && eco.parsedSpecies.length >= 8;
 
             return (
               <div
@@ -231,17 +272,24 @@ export default function WorldEcosystemsTab({
                   animationDelay: `${Math.min(cardIdx * 35, 240)}ms`,
                   animationFillMode: 'both',
                 }}
-                className={`animate-fade-slide-up flex flex-col justify-between rounded-none border-2 bg-surface p-4 transition-colors duration-150 ${
+                className={`animate-fade-slide-up flex flex-col justify-between rounded-none border-2 bg-surface p-3 transition-colors duration-150 ${
+                  eco.isTallCard ? 'lg:row-span-2' : ''
+                } ${
                   eco.isExtinct
                     ? 'border-accent-crimson'
                     : 'border-border-strong hover:border-accent-emerald'
                 }`}
               >
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2">
-                    <span className="font-sans text-sm font-bold uppercase text-ink-primary">
-                      {eco.localizedFamily}
-                    </span>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-sans text-sm font-bold uppercase text-ink-primary">
+                        {eco.localizedFamily}
+                      </span>
+                      <span className="text-[10px] text-ink-secondary">
+                        ({eco.parsedSpecies.length})
+                      </span>
+                    </div>
                     <StatusTag
                       label={eco.isExtinct ? 'TUYỆT CHỦNG // BOSS' : 'ACTIVE'}
                       variant={eco.isExtinct ? 'crimson' : 'emerald'}
@@ -249,13 +297,13 @@ export default function WorldEcosystemsTab({
                   </div>
 
                   {eco.isExtinct && (
-                    <div className="rounded-none border border-accent-crimson bg-canvas p-2.5 text-[11px] text-accent-crimson">
+                    <div className="rounded-none border border-accent-crimson bg-canvas p-2 text-[11px] text-accent-crimson">
                       <strong>[CẢNH BÁO BOSS THẾ GIỚI]:</strong>{' '}
                       {lang === 'vi'
                         ? 'Họ quái đã bị săn cạn, kích hoạt Boss Thế Giới! Quần thể phục hồi sau khi hạ Boss.'
                         : 'Family hunted to extinction, triggering World Boss! Resets once Boss is slain.'}
                       {eco.extinctSince > 0 && (
-                        <div className="mt-1 text-[10px] text-ink-secondary">
+                        <div className="mt-0.5 text-[10px] text-ink-secondary">
                           {lang === 'vi' ? 'Thời điểm:' : 'Since:'}{' '}
                           {formatDateTime(eco.extinctSince, lang)}
                         </div>
@@ -263,16 +311,26 @@ export default function WorldEcosystemsTab({
                     </div>
                   )}
 
-                  <div className="space-y-2">
+                  <div
+                    className={
+                      useInnerTwoCols
+                        ? 'grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2'
+                        : 'space-y-1.5'
+                    }
+                  >
                     {eco.parsedSpecies.map(({ speciesId, pct }) => {
                       const tier = getAbundanceTier(pct, lang);
                       return (
                         <div
                           key={speciesId}
-                          className="space-y-1 border-b border-border-subtle/60 pb-1.5 last:border-b-0"
+                          className={`space-y-1 pb-1 ${
+                            useInnerTwoCols
+                              ? 'border-b border-border-subtle/60'
+                              : 'border-b border-border-subtle/60 last:border-b-0 last:pb-0'
+                          }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-ink-primary">
+                            <span className="truncate text-ink-primary">
                               {getMobLocalizedName(speciesId, lang)}
                             </span>
                             <div className="flex items-center gap-1.5 whitespace-nowrap">
@@ -296,7 +354,7 @@ export default function WorldEcosystemsTab({
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between border-t border-border-strong pt-2 font-bold">
+                <div className="mt-2.5 flex items-center justify-between border-t border-border-strong pt-1.5 font-bold">
                   <span className="text-ink-secondary">
                     {lang === 'vi' ? 'ĐỘ DỒI DÀO HỌ QUÁI:' : 'FAMILY ABUNDANCE:'}
                   </span>
