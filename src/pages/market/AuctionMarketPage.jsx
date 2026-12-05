@@ -18,6 +18,8 @@ export default function AuctionMarketPage() {
   const { isAuthenticated } = useAuth();
   const { lang } = useLanguage();
   const [selectedAuction, setSelectedAuction] = useState(null);
+  const [isSearchPending, setIsSearchPending] = useState(false);
+  const [resetRevision, setResetRevision] = useState(0);
 
   const { params, updateParams } = useQueryParams({
     mode: 'active',
@@ -68,6 +70,8 @@ export default function AuctionMarketPage() {
 
   const handleResetFilters = () => {
     setSelectedAuction(null);
+    setIsSearchPending(false);
+    setResetRevision((prev) => prev + 1);
 
     const isAlreadyDefault =
       !params.q &&
@@ -93,6 +97,7 @@ export default function AuctionMarketPage() {
 
   const items = data?.items || [];
   const pagination = data?.pagination || { page: 1, totalPages: 1, total: 0 };
+  const effectiveLoading = loading || isSearchPending;
 
   const columns = [
     {
@@ -295,6 +300,7 @@ export default function AuctionMarketPage() {
       <FilterToolbar
         searchValue={params.q}
         onSearchChange={(q) => updateParams({ q })}
+        onSearchPendingChange={setIsSearchPending}
         searchPlaceholder={
           lang === 'vi' ? 'Tìm tên vật phẩm, lore, người bán...' : 'Search item, lore, seller...'
         }
@@ -308,7 +314,7 @@ export default function AuctionMarketPage() {
         </div>
       )}
 
-      {/* Main Ledger Table với hiệu ứng trượt mượt khi đổi chế độ Đang bày bán / Lịch sử */}
+      {/* Main Ledger Table */}
       <div className="overflow-x-hidden">
         <div
           key={isHistory ? 'history-view' : 'active-view'}
@@ -318,7 +324,9 @@ export default function AuctionMarketPage() {
             columns={columns}
             rows={items}
             rowKey="id"
-            loading={loading}
+            loading={effectiveLoading}
+            isTypingSearch={isSearchPending}
+            animateKey={`${params.mode}-${params.q}-${params.sortBy}-${params.status}-${params.mine}-${params.page}-r${resetRevision}`}
             onRowClick={(row) => setSelectedAuction(row)}
           />
           <PaginationBar

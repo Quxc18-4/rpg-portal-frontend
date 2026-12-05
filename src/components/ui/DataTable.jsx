@@ -5,6 +5,8 @@ export default function DataTable({
   rows = [],
   rowKey,
   loading = false,
+  isTypingSearch = false,
+  animateKey = 'default',
   emptyText,
   mobileCardMode = true,
   minBodyHeightClass = 'min-h-[360px]',
@@ -15,33 +17,56 @@ export default function DataTable({
 
   const resolvedEmptyText =
     emptyText || (lang === 'vi' ? '[KHÔNG CÓ DỮ LIỆU]' : '[NO DATA FOUND]');
-  const loadingText =
-    lang === 'vi' ? '[ĐANG TẢI DỮ LIỆU...]' : '[LOADING DATA...]';
+  const loadingText = isTypingSearch
+    ? lang === 'vi'
+      ? '[ĐANG CHỜ NGỪNG NHẬP & TÌM KIẾM...]'
+      : '[WAITING FOR INPUT & SEARCHING...]'
+    : lang === 'vi'
+    ? '[ĐANG TẢI DỮ LIỆU...]'
+    : '[LOADING DATA...]';
 
-  const isInitialLoading = loading && rows.length === 0;
-  const isRefreshing = loading && rows.length > 0;
+  const hasExistingRows = rows.length > 0;
 
   return (
     <div className="relative w-full overflow-hidden rounded-none border border-border-strong bg-surface font-mono text-xs">
-      {/* Thanh quét radar mảnh trên mép bảng khi đang tải */}
+      {/* Thanh quét radar mảnh trên mép bảng khi đang tải hoặc chờ gõ */}
       {loading && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] overflow-hidden bg-border-subtle">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] overflow-hidden bg-border-subtle">
           <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
+        </div>
+      )}
+
+      {/* Màn hình loading phủ ổn định chiều cao khi đang tìm kiếm / làm mới trên bảng đã có dữ liệu */}
+      {loading && hasExistingRows && (
+        <div
+          className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-surface/90 px-4 text-center backdrop-blur-[1px] ${minBodyHeightClass}`}
+        >
+          <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
+            {loadingText}
+          </span>
+          <span className="text-[11px] text-ink-secondary">
+            {lang === 'vi'
+              ? 'Hệ thống tự động khớp kết quả ngay khi hoàn tất'
+              : 'Matching results automatically upon completion'}
+          </span>
         </div>
       )}
 
       {/* MOBILE CARD VIEW (< 768px) */}
       {mobileCardMode && (
         <div
-          className={`divide-y divide-border-strong transition-opacity duration-150 md:hidden ${
-            isRefreshing ? 'pointer-events-none opacity-55' : 'opacity-100'
+          key={`mobile-${animateKey}`}
+          className={`divide-y divide-border-strong md:hidden ${
+            !loading ? 'animate-fade-slide-up' : ''
           }`}
         >
-          {isInitialLoading ? (
+          {loading && !hasExistingRows ? (
             <div
-              className={`flex items-center justify-center px-4 py-8 text-center text-ink-secondary ${minBodyHeightClass}`}
+              className={`flex flex-col items-center justify-center gap-2 px-4 py-8 text-center ${minBodyHeightClass}`}
             >
-              {loadingText}
+              <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
+                {loadingText}
+              </span>
             </div>
           ) : rows.length === 0 ? (
             <div
@@ -119,18 +144,21 @@ export default function DataTable({
             </tr>
           </thead>
           <tbody
-            className={`transition-opacity duration-150 ${
-              isRefreshing ? 'pointer-events-none opacity-55' : 'opacity-100'
-            }`}
+            key={`desktop-${animateKey}`}
+            className={!loading ? 'animate-fade-slide-up' : ''}
           >
-            {isInitialLoading ? (
+            {loading && !hasExistingRows ? (
               <tr>
                 <td
                   colSpan={Math.max(1, columns.length)}
-                  className="px-4 py-8 text-center text-ink-secondary"
+                  className="px-4 py-8 text-center"
                 >
-                  <div className={`flex items-center justify-center ${minBodyHeightClass}`}>
-                    {loadingText}
+                  <div
+                    className={`flex flex-col items-center justify-center gap-2 ${minBodyHeightClass}`}
+                  >
+                    <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
+                      {loadingText}
+                    </span>
                   </div>
                 </td>
               </tr>

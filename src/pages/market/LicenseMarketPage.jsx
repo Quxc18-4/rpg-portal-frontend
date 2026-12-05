@@ -17,6 +17,8 @@ export default function LicenseMarketPage() {
   const { lang } = useLanguage();
   const [activeTab, setActiveTab] = useState('POOLS'); // 'POOLS' | 'MY_BETS'
   const [selectedBetLicense, setSelectedBetLicense] = useState(null);
+  const [isSearchPending, setIsSearchPending] = useState(false);
+  const [resetRevision, setResetRevision] = useState(0);
 
   const { params, updateParams } = useQueryParams({
     q: '',
@@ -39,6 +41,9 @@ export default function LicenseMarketPage() {
   );
 
   const handleResetFilters = () => {
+    setIsSearchPending(false);
+    setResetRevision((prev) => prev + 1);
+
     const isAlreadyDefault =
       !params.q &&
       (params.status || 'all') === 'all' &&
@@ -66,6 +71,7 @@ export default function LicenseMarketPage() {
 
   const summary = data?.summary || { totalPools: 0, activePoolsCount: 0 };
   const pagination = data?.pagination || { page: 1, totalPages: 1, totalItems: 0 };
+  const effectiveLoading = loading || isSearchPending;
 
   const handleOpenPoolByItemId = (itemId) => {
     const matched = items.find((it) => it.itemId === itemId);
@@ -356,6 +362,7 @@ export default function LicenseMarketPage() {
             <FilterToolbar
               searchValue={params.q}
               onSearchChange={(q) => updateParams({ q })}
+              onSearchPendingChange={setIsSearchPending}
               searchPlaceholder={
                 lang === 'vi' ? 'Tìm tên vật phẩm giấy phép...' : 'Search license item name...'
               }
@@ -393,7 +400,9 @@ export default function LicenseMarketPage() {
                 columns={columns}
                 rows={items}
                 rowKey={(row, idx) => row.itemId || row.id || idx}
-                loading={loading}
+                loading={effectiveLoading}
+                isTypingSearch={isSearchPending}
+                animateKey={`${params.q}-${params.status}-${params.page}-r${resetRevision}`}
               />
               <PaginationBar
                 page={pagination.page}

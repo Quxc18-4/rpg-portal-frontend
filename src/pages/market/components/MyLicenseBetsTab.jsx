@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { playerApi } from '../../../api/services/player.api';
 import { useAsyncData } from '../../../hooks/useAsyncData';
@@ -8,6 +8,8 @@ import CurrencyDisplay from '../../../components/rpg/CurrencyDisplay';
 import DataTable from '../../../components/ui/DataTable';
 import PaginationBar from '../../../components/ui/PaginationBar';
 import StatusTag from '../../../components/ui/StatusTag';
+
+const REFRESH_COOLDOWN_SECONDS = 3;
 
 function getBetStatusMeta(status, lang) {
   switch (status) {
@@ -53,12 +55,27 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
   const { user } = useAuth();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [refreshCooldown, setRefreshCooldown] = useState(0);
 
   const { data, loading, error, reload } = useAsyncData(
     () => playerApi.getMyLicenseBets({ page, limit: 20 }),
     [page, user?.uuid],
     { immediate: Boolean(user) }
   );
+
+  useEffect(() => {
+    if (refreshCooldown <= 0) return undefined;
+    const timer = setTimeout(() => {
+      setRefreshCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [refreshCooldown]);
+
+  const handleManualRefresh = () => {
+    if (loading || refreshCooldown > 0) return;
+    setRefreshCooldown(REFRESH_COOLDOWN_SECONDS);
+    reload();
+  };
 
   const items = useMemo(() => (Array.isArray(data?.items) ? data.items : []), [data]);
   const pagination = data?.pagination || { page: 1, totalPages: 1, totalItems: 0 };
@@ -118,6 +135,10 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
       </div>
     );
   }
+
+  const isRefreshDisabled = loading || refreshCooldown > 0;
+  const refreshCooldownPct =
+    refreshCooldown > 0 ? Math.round((refreshCooldown / REFRESH_COOLDOWN_SECONDS) * 100) : 0;
 
   const columns = [
     {
@@ -328,17 +349,31 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
 
           <button
             type="button"
-            disabled={loading}
-            onClick={() => reload()}
-            className="cursor-pointer border border-border-strong bg-ink-primary px-3 py-1 text-[11px] font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isRefreshDisabled}
+            onClick={handleManualRefresh}
+            className={`relative inline-flex min-w-[126px] items-center justify-center overflow-hidden border px-3 py-1 text-[11px] font-bold tabular-nums transition-colors duration-150 ${
+              isRefreshDisabled
+                ? 'cursor-not-allowed border-accent-amber/50 bg-canvas text-ink-secondary'
+                : 'cursor-pointer border-border-strong bg-ink-primary text-white hover:bg-accent-emerald active:translate-y-px'
+            }`}
           >
-            {loading
-              ? lang === 'vi'
-                ? '[ĐANG TẢI...]'
-                : '[REFRESHING...]'
-              : lang === 'vi'
-              ? '[LÀM MỚI]'
-              : '[REFRESH]'}
+            <span className="relative z-10">
+              {loading
+                ? lang === 'vi'
+                  ? '[ĐANG TẢI...]'
+                  : '[REFRESHING...]'
+                : refreshCooldown > 0
+                ? `[${lang === 'vi' ? 'LÀM MỚI' : 'REFRESH'} (${refreshCooldown}S)]`
+                : lang === 'vi'
+                ? '[LÀM MỚI]'
+                : '[REFRESH]'}
+            </span>
+            {refreshCooldown > 0 && !loading && (
+              <span
+                style={{ width: `${refreshCooldownPct}%` }}
+                className="pointer-events-none absolute inset-y-0 left-0 bg-accent-amber/20 transition-[width] duration-700 ease-linear"
+              />
+            )}
           </button>
         </div>
       </div>
@@ -355,6 +390,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
           rows={filteredItems}
           rowKey={(row, idx) => row.betId || idx}
           loading={loading}
+          animateKey={`my-bets-${page}-${statusFilter}`}
           minBodyHeightClass="min-h-[240px]"
         />
         <PaginationBar

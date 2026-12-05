@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../hooks/useLanguage';
 
+const SEARCH_DEBOUNCE_MS = 1200;
 const RESET_COOLDOWN_SECONDS = 3;
 
 export default function FilterToolbar({
   searchValue = '',
   onSearchChange,
+  onSearchPendingChange,
   searchPlaceholder,
   filters = [],
   onReset,
@@ -27,7 +29,8 @@ export default function FilterToolbar({
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-  }, [searchValue]);
+    onSearchPendingChange?.(false);
+  }, [searchValue, onSearchPendingChange]);
 
   useEffect(() => {
     return () => {
@@ -51,14 +54,21 @@ export default function FilterToolbar({
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
+
+    if (nextVal === searchValue) {
+      onSearchPendingChange?.(false);
+      return;
+    }
+
+    onSearchPendingChange?.(true);
 
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
-      if (onSearchChange && nextVal !== searchValue) {
-        onSearchChange(nextVal);
-      }
-    }, 350);
+      onSearchPendingChange?.(false);
+      onSearchChange?.(nextVal);
+    }, SEARCH_DEBOUNCE_MS);
   };
 
   const handleResetClick = () => {
@@ -69,6 +79,7 @@ export default function FilterToolbar({
       debounceTimerRef.current = null;
     }
 
+    onSearchPendingChange?.(false);
     setLocalSearch('');
     setPrevSearchProp('');
     setResetCooldown(RESET_COOLDOWN_SECONDS);

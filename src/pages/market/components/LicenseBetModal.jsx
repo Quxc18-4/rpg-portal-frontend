@@ -12,6 +12,7 @@ const DEFAULT_MAX_BET_COPPER = 204800; // 50 Vàng
 const DEFAULT_MAX_MULTIPLIER = 5;
 const COPPER_PER_SILVER = 64;
 const COPPER_PER_GOLD = 4096;
+const REFRESH_COOLDOWN_SECONDS = 3;
 
 function computeProgressiveTaxRate(totalPool) {
   if (totalPool >= 204800) return 0.12;
@@ -81,6 +82,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
   const [submitError, setSubmitError] = useState('');
   const [submitReceipt, setSubmitReceipt] = useState(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [refreshCooldown, setRefreshCooldown] = useState(0);
 
   const {
     data: poolData,
@@ -92,6 +94,21 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
     [itemId],
     { immediate: Boolean(itemId) }
   );
+
+  // Cooldown 3 giây cho nút làm mới thủ công
+  useEffect(() => {
+    if (refreshCooldown <= 0) return undefined;
+    const timer = setTimeout(() => {
+      setRefreshCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [refreshCooldown]);
+
+  const handleManualRefresh = () => {
+    if (loading || refreshCooldown > 0) return;
+    setRefreshCooldown(REFRESH_COOLDOWN_SECONDS);
+    reloadPool();
+  };
 
   // Khóa cuộn nền & hỗ trợ phím ESC đóng modal
   useEffect(() => {
@@ -237,6 +254,10 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
   );
   const houseTaxPct = Number(poolData?.houseTaxPercent ?? 5);
 
+  const isRefreshDisabled = loading || refreshCooldown > 0;
+  const refreshCooldownPct =
+    refreshCooldown > 0 ? Math.round((refreshCooldown / REFRESH_COOLDOWN_SECONDS) * 100) : 0;
+
   const quickPresets =
     lang === 'vi'
       ? [
@@ -318,17 +339,31 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
             )}
             <button
               type="button"
-              disabled={loading}
-              onClick={() => reloadPool()}
-              className="cursor-pointer border border-border-strong bg-canvas px-2.5 py-1 font-bold text-ink-primary transition-colors duration-150 hover:bg-surface active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={isRefreshDisabled}
+              onClick={handleManualRefresh}
+              className={`relative inline-flex min-w-[126px] items-center justify-center overflow-hidden border px-2.5 py-1 font-bold tabular-nums transition-colors duration-150 ${
+                isRefreshDisabled
+                  ? 'cursor-not-allowed border-accent-amber/50 bg-canvas text-ink-secondary'
+                  : 'cursor-pointer border-border-strong bg-canvas text-ink-primary hover:bg-surface active:translate-y-px'
+              }`}
             >
-              {loading
-                ? lang === 'vi'
-                  ? '[ĐANG TẢI...]'
-                  : '[REFRESHING...]'
-                : lang === 'vi'
-                ? '[LÀM MỚI]'
-                : '[REFRESH]'}
+              <span className="relative z-10">
+                {loading
+                  ? lang === 'vi'
+                    ? '[ĐANG TẢI...]'
+                    : '[REFRESHING...]'
+                  : refreshCooldown > 0
+                  ? `[${lang === 'vi' ? 'LÀM MỚI' : 'REFRESH'} (${refreshCooldown}S)]`
+                  : lang === 'vi'
+                  ? '[LÀM MỚI]'
+                  : '[REFRESH]'}
+              </span>
+              {refreshCooldown > 0 && !loading && (
+                <span
+                  style={{ width: `${refreshCooldownPct}%` }}
+                  className="pointer-events-none absolute inset-y-0 left-0 bg-accent-amber/20 transition-[width] duration-700 ease-linear"
+                />
+              )}
             </button>
             <button
               type="button"

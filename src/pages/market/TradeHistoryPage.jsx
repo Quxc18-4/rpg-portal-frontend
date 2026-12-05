@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { marketApi } from '../../api/services/market.api';
 import { useQueryParams } from '../../hooks/useQueryParams';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -12,6 +13,9 @@ import PlayerBadge from '../../components/rpg/PlayerBadge';
 
 export default function TradeHistoryPage() {
   const { lang } = useLanguage();
+  const [isSearchPending, setIsSearchPending] = useState(false);
+  const [resetRevision, setResetRevision] = useState(0);
+
   const { params, updateParams, resetParams } = useQueryParams({
     q: '',
     date: '',
@@ -20,7 +24,7 @@ export default function TradeHistoryPage() {
     limit: '10',
   });
 
-  const { data, loading, error } = useAsyncData(
+  const { data, loading, error, reload } = useAsyncData(
     () =>
       marketApi.getMyTrades({
         q: params.q || undefined,
@@ -32,11 +36,36 @@ export default function TradeHistoryPage() {
     [params.q, params.date, params.sortBy, params.page, params.limit]
   );
 
+  const handleResetFilters = () => {
+    setIsSearchPending(false);
+    setResetRevision((prev) => prev + 1);
+
+    const isAlreadyDefault =
+      !params.q &&
+      !params.date &&
+      (params.sortBy || 'newest') === 'newest' &&
+      String(params.page || '1') === '1';
+
+    if (isAlreadyDefault) {
+      reload();
+      return;
+    }
+
+    resetParams();
+  };
+
   const trades = data?.items || [];
   const pagination = data?.pagination || { page: 1, totalPages: 1, total: 0 };
+  const effectiveLoading = loading || isSearchPending;
+  const hasExistingTrades = trades.length > 0;
 
-  const isInitialLoading = loading && trades.length === 0;
-  const isRefreshing = loading && trades.length > 0;
+  const loadingMessage = isSearchPending
+    ? lang === 'vi'
+      ? '[ĐANG CHỜ NGỪNG NHẬP & TÌM KIẾM...]'
+      : '[WAITING FOR INPUT & SEARCHING...]'
+    : lang === 'vi'
+    ? '[ĐANG TẢI NHẬT KÝ GIAO DỊCH...]'
+    : '[LOADING TRADE LOGS...]';
 
   return (
     <div className="animate-fade-slide-up space-y-4">
@@ -52,6 +81,7 @@ export default function TradeHistoryPage() {
       <FilterToolbar
         searchValue={params.q}
         onSearchChange={(q) => updateParams({ q })}
+        onSearchPendingChange={setIsSearchPending}
         searchPlaceholder={
           lang === 'vi' ? 'Tìm đối tác hoặc vật phẩm...' : 'Search partner or item...'
         }
@@ -84,7 +114,7 @@ export default function TradeHistoryPage() {
             />
           </div>
         }
-        onReset={resetParams}
+        onReset={handleResetFilters}
       />
 
       {error && (
@@ -93,111 +123,119 @@ export default function TradeHistoryPage() {
         </div>
       )}
 
-      {isInitialLoading ? (
-        <div className="relative overflow-hidden border border-border-strong bg-surface p-8 text-center font-mono text-xs text-ink-secondary">
+      {effectiveLoading && !hasExistingTrades ? (
+        <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-2 overflow-hidden border border-border-strong bg-surface p-8 text-center font-mono text-xs">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden bg-border-subtle">
             <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
           </div>
-          [{lang === 'vi' ? 'ĐANG TẢI NHẬT KÝ GIAO DỊCH...' : 'LOADING TRADE LOGS...'}]
+          <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
+            {loadingMessage}
+          </span>
         </div>
       ) : trades.length === 0 ? (
-        <div className="animate-fade-slide-up border border-border-strong bg-surface p-8 text-center font-mono text-xs text-ink-secondary">
+        <div className="animate-fade-slide-up flex min-h-[260px] items-center justify-center border border-border-strong bg-surface p-8 text-center font-mono text-xs text-ink-secondary">
           [{lang === 'vi' ? 'CHƯA CÓ LỊCH SỬ GIAO DỊCH' : 'NO TRADE RECORDS FOUND'}]
         </div>
       ) : (
-        <div
-          className={`relative space-y-3 transition-opacity duration-150 ${
-            isRefreshing ? 'pointer-events-none opacity-55' : 'opacity-100'
-          }`}
-        >
-          {isRefreshing && (
-            <div className="pointer-events-none sticky top-0 z-10 h-[2px] overflow-hidden bg-border-subtle">
-              <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
+        <div className="relative min-h-[260px]">
+          {effectiveLoading && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 border border-border-strong bg-surface/90 px-4 text-center font-mono text-xs backdrop-blur-[1px]">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden bg-border-subtle">
+                <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
+              </div>
+              <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
+                {loadingMessage}
+              </span>
             </div>
           )}
 
-          {trades.map((tr) => {
-            const partner = tr.perspective?.partner || tr.side2?.player;
-            const offered = tr.perspective?.offered || tr.side1;
-            const received = tr.perspective?.received || tr.side2;
-            const isOneSided =
-              (offered?.itemCount === 0 && received?.itemCount > 0) ||
-              (received?.itemCount === 0 && offered?.itemCount > 0);
+          <div
+            key={`${params.q}-${params.date}-${params.sortBy}-${params.page}-r${resetRevision}`}
+            className={`space-y-3 ${!effectiveLoading ? 'animate-fade-slide-up' : ''}`}
+          >
+            {trades.map((tr) => {
+              const partner = tr.perspective?.partner || tr.side2?.player;
+              const offered = tr.perspective?.offered || tr.side1;
+              const received = tr.perspective?.received || tr.side2;
+              const isOneSided =
+                (offered?.itemCount === 0 && received?.itemCount > 0) ||
+                (received?.itemCount === 0 && offered?.itemCount > 0);
 
-            return (
-              <div
-                key={tr.id}
-                className="border border-border-strong bg-surface transition-colors duration-150 hover:border-accent-emerald"
-              >
-                {/* Trade Card Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-subheader px-4 py-2 font-mono text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-ink-primary">
-                      {lang === 'vi' ? 'ĐỐI TÁC:' : 'PARTNER:'}
-                    </span>
-                    <PlayerBadge player={partner} />
-                    {isOneSided && (
-                      <StatusTag
-                        label={lang === 'vi' ? 'CHUYỂN 1 CHIỀU' : 'ONE-SIDED'}
-                        variant="amber"
-                      />
-                    )}
-                  </div>
-
-                  <div className="text-[11px] text-ink-secondary tabular-nums">
-                    {formatDateTime(tr.tradedAt, lang)} // ID: {tr.id}
-                  </div>
-                </div>
-
-                {/* Two-column Ledger Comparison */}
-                <div className="grid divide-y divide-border-subtle md:grid-cols-2 md:divide-x md:divide-y-0">
-                  {/* Offered Side */}
-                  <div className="p-4">
-                    <div className="flex items-center justify-between border-b border-border-subtle pb-2">
-                      <span className="font-mono text-xs font-bold uppercase text-accent-crimson">
-                        {lang === 'vi' ? 'ĐÃ ĐƯA RA' : 'OFFERED'} ({offered?.itemCount || 0})
+              return (
+                <div
+                  key={tr.id}
+                  className="border border-border-strong bg-surface transition-colors duration-150 hover:border-accent-emerald"
+                >
+                  {/* Trade Card Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-subheader px-4 py-2 font-mono text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-ink-primary">
+                        {lang === 'vi' ? 'ĐỐI TÁC:' : 'PARTNER:'}
                       </span>
-                      <CurrencyDisplay currency={offered?.currency} compact />
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {(offered?.items || []).length > 0 ? (
-                        offered.items.map((item, idx) => (
-                          <ItemSlotCell key={idx} item={item} size="md" />
-                        ))
-                      ) : (
-                        <span className="font-mono text-xs text-ink-secondary">
-                          [{lang === 'vi' ? 'KHÔNG CÓ VẬT PHẨM' : 'NO ITEMS'}]
-                        </span>
+                      <PlayerBadge player={partner} />
+                      {isOneSided && (
+                        <StatusTag
+                          label={lang === 'vi' ? 'CHUYỂN 1 CHIỀU' : 'ONE-SIDED'}
+                          variant="amber"
+                        />
                       )}
                     </div>
+
+                    <div className="text-[11px] text-ink-secondary tabular-nums">
+                      {formatDateTime(tr.tradedAt, lang)} // ID: {tr.id}
+                    </div>
                   </div>
 
-                  {/* Received Side */}
-                  <div className="p-4">
-                    <div className="flex items-center justify-between border-b border-border-subtle pb-2">
-                      <span className="font-mono text-xs font-bold uppercase text-accent-emerald">
-                        {lang === 'vi' ? 'ĐÃ NHẬN VỀ' : 'RECEIVED'} ({received?.itemCount || 0})
-                      </span>
-                      <CurrencyDisplay currency={received?.currency} compact />
+                  {/* Two-column Ledger Comparison */}
+                  <div className="grid divide-y divide-border-subtle md:grid-cols-2 md:divide-x md:divide-y-0">
+                    {/* Offered Side */}
+                    <div className="p-4">
+                      <div className="flex items-center justify-between border-b border-border-subtle pb-2">
+                        <span className="font-mono text-xs font-bold uppercase text-accent-crimson">
+                          {lang === 'vi' ? 'ĐÃ ĐƯA RA' : 'OFFERED'} ({offered?.itemCount || 0})
+                        </span>
+                        <CurrencyDisplay currency={offered?.currency} compact />
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {(offered?.items || []).length > 0 ? (
+                          offered.items.map((item, idx) => (
+                            <ItemSlotCell key={idx} item={item} size="md" />
+                          ))
+                        ) : (
+                          <span className="font-mono text-xs text-ink-secondary">
+                            [{lang === 'vi' ? 'KHÔNG CÓ VẬT PHẨM' : 'NO ITEMS'}]
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {(received?.items || []).length > 0 ? (
-                        received.items.map((item, idx) => (
-                          <ItemSlotCell key={idx} item={item} size="md" />
-                        ))
-                      ) : (
-                        <span className="font-mono text-xs text-ink-secondary">
-                          [{lang === 'vi' ? 'KHÔNG CÓ VẬT PHẨM' : 'NO ITEMS'}]
+                    {/* Received Side */}
+                    <div className="p-4">
+                      <div className="flex items-center justify-between border-b border-border-subtle pb-2">
+                        <span className="font-mono text-xs font-bold uppercase text-accent-emerald">
+                          {lang === 'vi' ? 'ĐÃ NHẬN VỀ' : 'RECEIVED'} ({received?.itemCount || 0})
                         </span>
-                      )}
+                        <CurrencyDisplay currency={received?.currency} compact />
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {(received?.items || []).length > 0 ? (
+                          received.items.map((item, idx) => (
+                            <ItemSlotCell key={idx} item={item} size="md" />
+                          ))
+                        ) : (
+                          <span className="font-mono text-xs text-ink-secondary">
+                            [{lang === 'vi' ? 'KHÔNG CÓ VẬT PHẨM' : 'NO ITEMS'}]
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
 
