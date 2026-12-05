@@ -149,14 +149,23 @@ export default function AuctionMarketPage() {
       align: 'right',
       render: (row) => {
         if (isHistory) {
-          const isSold = String(row.status).toUpperCase() === 'SOLD';
+          const upperStatus = String(row.status || '').toUpperCase();
+          const isSold = upperStatus === 'SOLD';
+          const statusLabel =
+            upperStatus === 'SOLD'
+              ? lang === 'vi'
+                ? 'ĐÃ BÁN'
+                : 'SOLD'
+              : upperStatus === 'EXPIRED'
+              ? lang === 'vi'
+                ? 'HẾT HẠN'
+                : 'EXPIRED'
+              : row.status || (lang === 'vi' ? 'HOÀN TẤT' : 'DONE');
+
           return (
             <div className="space-y-1 font-mono text-xs">
               <div>
-                <StatusTag
-                  label={row.status || 'DONE'}
-                  variant={isSold ? 'emerald' : 'amber'}
-                />
+                <StatusTag label={statusLabel} variant={isSold ? 'emerald' : 'amber'} />
               </div>
               <div className="text-[11px] text-ink-secondary">
                 {formatDateTime(row.soldAt || row.listedAt, lang)}
@@ -189,8 +198,8 @@ export default function AuctionMarketPage() {
           onChange: (val) => updateParams({ status: val }),
           options: [
             { value: '', label: lang === 'vi' ? 'TẤT CẢ' : 'ALL' },
-            { value: 'SOLD', label: 'SOLD' },
-            { value: 'EXPIRED', label: 'EXPIRED' },
+            { value: 'SOLD', label: lang === 'vi' ? 'ĐÃ BÁN' : 'SOLD' },
+            { value: 'EXPIRED', label: lang === 'vi' ? 'HẾT HẠN' : 'EXPIRED' },
           ],
         },
       ]
@@ -299,24 +308,26 @@ export default function AuctionMarketPage() {
         </div>
       )}
 
-      {/* Main Ledger Table */}
-      <div
-        key={isHistory ? 'history-view' : 'active-view'}
-        className={isHistory ? 'animate-page-next' : 'animate-page-prev'}
-      >
-        <DataTable
-          columns={columns}
-          rows={items}
-          rowKey="id"
-          loading={loading}
-          onRowClick={(row) => setSelectedAuction(row)}
-        />
-        <PaginationBar
-          page={pagination.page}
-          totalPages={pagination.totalPages}
-          total={pagination.total}
-          onPageChange={(nextPage) => updateParams({ page: nextPage }, { resetPage: false })}
-        />
+      {/* Main Ledger Table với hiệu ứng trượt mượt khi đổi chế độ Đang bày bán / Lịch sử */}
+      <div className="overflow-x-hidden">
+        <div
+          key={isHistory ? 'history-view' : 'active-view'}
+          className={isHistory ? 'animate-page-next' : 'animate-page-prev'}
+        >
+          <DataTable
+            columns={columns}
+            rows={items}
+            rowKey="id"
+            loading={loading}
+            onRowClick={(row) => setSelectedAuction(row)}
+          />
+          <PaginationBar
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            total={pagination.total}
+            onPageChange={(nextPage) => updateParams({ page: nextPage }, { resetPage: false })}
+          />
+        </div>
       </div>
 
       {/* Selected Item Lore Drawer */}
@@ -327,7 +338,7 @@ export default function AuctionMarketPage() {
         >
           <div className="flex items-center justify-between border-b border-border-subtle pb-2.5">
             <span className="font-mono text-xs font-bold uppercase text-ink-primary">
-              [INSPECT // {selectedAuction.id}]
+              [{lang === 'vi' ? 'CHI TIẾT' : 'INSPECT'} // {selectedAuction.id}]
             </span>
             <button
               type="button"
@@ -341,22 +352,30 @@ export default function AuctionMarketPage() {
           <div className="mt-3 grid gap-4 md:grid-cols-2">
             <div className="space-y-2 text-xs">
               <div>
-                <span className="font-mono text-ink-secondary">ITEM: </span>
+                <span className="font-mono text-ink-secondary">
+                  {lang === 'vi' ? 'VẬT PHẨM: ' : 'ITEM: '}
+                </span>
                 <span className="font-bold">
                   {selectedAuction.item?.displayName || selectedAuction.item?.type}
                 </span>
               </div>
               <div>
-                <span className="font-mono text-ink-secondary">PRICE: </span>
+                <span className="font-mono text-ink-secondary">
+                  {lang === 'vi' ? 'GIÁ NIÊM YẾT: ' : 'PRICE: '}
+                </span>
                 <CurrencyDisplay currency={selectedAuction.price} />
               </div>
               <div>
-                <span className="font-mono text-ink-secondary">SELLER: </span>
+                <span className="font-mono text-ink-secondary">
+                  {lang === 'vi' ? 'NGƯỜI BÁN: ' : 'SELLER: '}
+                </span>
                 <PlayerBadge player={selectedAuction.seller} />
               </div>
               {selectedAuction.buyer && (
                 <div>
-                  <span className="font-mono text-ink-secondary">BUYER: </span>
+                  <span className="font-mono text-ink-secondary">
+                    {lang === 'vi' ? 'NGƯỜI MUA: ' : 'BUYER: '}
+                  </span>
                   <PlayerBadge player={selectedAuction.buyer} />
                 </div>
               )}

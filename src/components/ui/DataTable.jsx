@@ -1,14 +1,25 @@
+import { useLanguage } from '../../hooks/useLanguage';
+
 export default function DataTable({
   columns = [],
   rows = [],
   rowKey,
   loading = false,
-  emptyText = '[KHÔNG CÓ DỮ LIỆU]',
+  emptyText,
   mobileCardMode = true,
-  minBodyHeightClass = 'min-h-[420px]',
+  minBodyHeightClass = 'min-h-[360px]',
   onRowClick,
 }) {
+  const { lang } = useLanguage();
   const isInteractive = typeof onRowClick === 'function';
+
+  const resolvedEmptyText =
+    emptyText || (lang === 'vi' ? '[KHÔNG CÓ DỮ LIỆU]' : '[NO DATA FOUND]');
+  const loadingText =
+    lang === 'vi' ? '[ĐANG TẢI DỮ LIỆU...]' : '[LOADING DATA...]';
+
+  const isInitialLoading = loading && rows.length === 0;
+  const isRefreshing = loading && rows.length > 0;
 
   return (
     <div className="relative w-full overflow-hidden rounded-none border border-border-strong bg-surface font-mono text-xs">
@@ -21,18 +32,22 @@ export default function DataTable({
 
       {/* MOBILE CARD VIEW (< 768px) */}
       {mobileCardMode && (
-        <div className="divide-y divide-border-strong md:hidden">
-          {loading ? (
+        <div
+          className={`divide-y divide-border-strong transition-opacity duration-150 md:hidden ${
+            isRefreshing ? 'pointer-events-none opacity-55' : 'opacity-100'
+          }`}
+        >
+          {isInitialLoading ? (
             <div
               className={`flex items-center justify-center px-4 py-8 text-center text-ink-secondary ${minBodyHeightClass}`}
             >
-              [ĐANG TẢI DỮ LIỆU...]
+              {loadingText}
             </div>
           ) : rows.length === 0 ? (
             <div
               className={`flex items-center justify-center px-4 py-8 text-center text-ink-secondary ${minBodyHeightClass}`}
             >
-              {emptyText}
+              {resolvedEmptyText}
             </div>
           ) : (
             rows.map((row, rIdx) => {
@@ -103,15 +118,19 @@ export default function DataTable({
               ))}
             </tr>
           </thead>
-          <tbody>
-            {loading ? (
+          <tbody
+            className={`transition-opacity duration-150 ${
+              isRefreshing ? 'pointer-events-none opacity-55' : 'opacity-100'
+            }`}
+          >
+            {isInitialLoading ? (
               <tr>
                 <td
                   colSpan={Math.max(1, columns.length)}
                   className="px-4 py-8 text-center text-ink-secondary"
                 >
                   <div className={`flex items-center justify-center ${minBodyHeightClass}`}>
-                    [ĐANG TẢI DỮ LIỆU...]
+                    {loadingText}
                   </div>
                 </td>
               </tr>
@@ -122,7 +141,7 @@ export default function DataTable({
                   className="px-4 py-8 text-center text-ink-secondary"
                 >
                   <div className={`flex items-center justify-center ${minBodyHeightClass}`}>
-                    {emptyText}
+                    {resolvedEmptyText}
                   </div>
                 </td>
               </tr>

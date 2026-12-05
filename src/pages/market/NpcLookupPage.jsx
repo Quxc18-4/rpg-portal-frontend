@@ -75,7 +75,7 @@ export default function NpcLookupPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold uppercase text-accent-amber">
             <span>[MARKET // VIP RADAR &amp; NPC SHOP LOCATOR]</span>
-            <StatusTag label="VIP EXCLUSIVE" variant="amber" />
+            <StatusTag label={lang === 'vi' ? 'ĐỘC QUYỀN VIP' : 'VIP EXCLUSIVE'} variant="amber" />
           </div>
           <h1 className="mt-0.5 text-lg font-bold text-ink-primary">
             {lang === 'vi'
@@ -99,7 +99,9 @@ export default function NpcLookupPage() {
 
       {accessLoading ? (
         <div className="border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
-          [VERIFYING VIP CLEARANCE...]
+          {lang === 'vi'
+            ? '[ĐANG KIỂM TRA QUYỀN VIP...]'
+            : '[VERIFYING VIP CLEARANCE...]'}
         </div>
       ) : accessError ? (
         <div className="animate-fade-slide-up border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
@@ -109,7 +111,10 @@ export default function NpcLookupPage() {
         /* Màn chắn quyền truy cập VIP */
         <div className="animate-fade-slide-up space-y-4 border-2 border-accent-amber bg-surface p-6 font-mono text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusTag label="403 // VIP PRIVILEGE REQUIRED" variant="crimson" />
+            <StatusTag
+              label={lang === 'vi' ? '403 // YÊU CẦU QUYỀN VIP' : '403 // VIP PRIVILEGE REQUIRED'}
+              variant="crimson"
+            />
             <span className="font-bold uppercase text-ink-primary">
               {lang === 'vi'
                 ? 'TÍNH NĂNG ĐỘC QUYỀN DÀNH CHO THÀNH VIÊN VIP'
@@ -125,7 +130,9 @@ export default function NpcLookupPage() {
 
           <div className="grid gap-2.5 border border-border-strong bg-canvas p-4 sm:grid-cols-3">
             <div>
-              <div className="font-bold text-accent-emerald">[01 // TỌA ĐỘ CHÍNH XÁC]</div>
+              <div className="font-bold text-accent-emerald">
+                [01 // {lang === 'vi' ? 'TỌA ĐỘ CHÍNH XÁC' : 'EXACT COORDINATES'}]
+              </div>
               <div className="mt-1 text-[11px] text-ink-secondary">
                 {lang === 'vi'
                   ? 'Hiển thị World, X, Y, Z và vị trí Trang/Ô của từng NPC.'
@@ -141,7 +148,9 @@ export default function NpcLookupPage() {
               </div>
             </div>
             <div>
-              <div className="font-bold text-accent-emerald">[03 // GIÁ KINH TẾ ĐỘNG]</div>
+              <div className="font-bold text-accent-emerald">
+                [03 // {lang === 'vi' ? 'GIÁ KINH TẾ ĐỘNG' : 'DYNAMIC PRICING'}]
+              </div>
               <div className="mt-1 text-[11px] text-ink-secondary">
                 {lang === 'vi'
                   ? 'So sánh giá mua/bán thực tế và % biến động cung cầu.'
@@ -216,7 +225,7 @@ export default function NpcLookupPage() {
             className="flex flex-wrap items-center gap-2 border border-border-strong bg-surface p-4 font-mono text-xs"
           >
             <span className="font-bold uppercase text-ink-primary">
-              [ITEM QUERY / ID]:
+              [{lang === 'vi' ? 'TÊN VẬT PHẨM' : 'ITEM QUERY'}]:
             </span>
             <input
               type="text"
@@ -235,7 +244,9 @@ export default function NpcLookupPage() {
               className="cursor-pointer border border-border-strong bg-ink-primary px-4 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
             >
               {searchLoading
-                ? '[SCANNING SHOPS...]'
+                ? lang === 'vi'
+                  ? '[ĐANG QUÉT CỬA HÀNG...]'
+                  : '[SCANNING SHOPS...]'
                 : lang === 'vi'
                 ? '[TRA CỨU NPC]'
                 : '[LOCATE NPC]'}
@@ -253,7 +264,8 @@ export default function NpcLookupPage() {
               {/* Bộ lọc nguồn bán & tổng kết */}
               <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
                 <div className="text-ink-secondary tabular-nums">
-                  [RESULT]: {lang === 'vi' ? 'Tìm thấy' : 'Found'}{' '}
+                  [{lang === 'vi' ? 'KẾT QUẢ' : 'RESULT'}]:{' '}
+                  {lang === 'vi' ? 'Tìm thấy' : 'Found'}{' '}
                   <strong className="text-ink-primary">{matchedItems.length}</strong>{' '}
                   {lang === 'vi' ? 'vật phẩm khớp từ khóa' : 'matched items for'} &quot;
                   <strong className="text-ink-primary">{searchData.query}</strong>&quot;.
@@ -411,10 +423,18 @@ export default function NpcLookupPage() {
                                       </div>
                                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                         {seller.shopType === 'SYSTEM' ? (
-                                          <StatusTag label="SYSTEM NPC" variant="emerald" />
+                                          <StatusTag
+                                            label={lang === 'vi' ? 'NPC HỆ THỐNG' : 'SYSTEM NPC'}
+                                            variant="emerald"
+                                          />
                                         ) : (
                                           <>
-                                            <StatusTag label="PLAYER SHOP" variant="amber" />
+                                            <StatusTag
+                                              label={
+                                                lang === 'vi' ? 'SHOP NGƯỜI CHƠI' : 'PLAYER SHOP'
+                                              }
+                                              variant="amber"
+                                            />
                                             {seller.ownerUsername && (
                                               <PlayerBadge
                                                 player={{ username: seller.ownerUsername }}
@@ -441,7 +461,13 @@ export default function NpcLookupPage() {
                                                 : 'bg-canvas text-accent-emerald hover:bg-subheader'
                                             }`}
                                           >
-                                            {copiedKey === copyId ? '[COPIED]' : '[COPY]'}
+                                            {copiedKey === copyId
+                                              ? lang === 'vi'
+                                                ? '[ĐÃ CHÉP]'
+                                                : '[COPIED]'
+                                              : lang === 'vi'
+                                              ? '[SAO CHÉP]'
+                                              : '[COPY]'}
                                           </button>
                                         </div>
                                       ) : (
@@ -464,7 +490,13 @@ export default function NpcLookupPage() {
                                             </span>
                                             <StatusTag
                                               label={
-                                                seller.waystone.isActive ? 'ONLINE' : 'OFFLINE'
+                                                seller.waystone.isActive
+                                                  ? lang === 'vi'
+                                                    ? 'HOẠT ĐỘNG'
+                                                    : 'ONLINE'
+                                                  : lang === 'vi'
+                                                  ? 'NGOẠI TUYẾN'
+                                                  : 'OFFLINE'
                                               }
                                               variant={
                                                 seller.waystone.isActive ? 'emerald' : 'crimson'

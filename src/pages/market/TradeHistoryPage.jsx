@@ -35,6 +35,9 @@ export default function TradeHistoryPage() {
   const trades = data?.items || [];
   const pagination = data?.pagination || { page: 1, totalPages: 1, total: 0 };
 
+  const isInitialLoading = loading && trades.length === 0;
+  const isRefreshing = loading && trades.length > 0;
+
   return (
     <div className="animate-fade-slide-up space-y-4">
       <div className="border border-border-strong bg-surface p-4">
@@ -90,7 +93,7 @@ export default function TradeHistoryPage() {
         </div>
       )}
 
-      {loading ? (
+      {isInitialLoading ? (
         <div className="relative overflow-hidden border border-border-strong bg-surface p-8 text-center font-mono text-xs text-ink-secondary">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden bg-border-subtle">
             <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
@@ -102,7 +105,17 @@ export default function TradeHistoryPage() {
           [{lang === 'vi' ? 'CHƯA CÓ LỊCH SỬ GIAO DỊCH' : 'NO TRADE RECORDS FOUND'}]
         </div>
       ) : (
-        <div key={`${params.page}-${params.sortBy}-${params.date}`} className="space-y-3">
+        <div
+          className={`relative space-y-3 transition-opacity duration-150 ${
+            isRefreshing ? 'pointer-events-none opacity-55' : 'opacity-100'
+          }`}
+        >
+          {isRefreshing && (
+            <div className="pointer-events-none sticky top-0 z-10 h-[2px] overflow-hidden bg-border-subtle">
+              <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
+            </div>
+          )}
+
           {trades.map((tr) => {
             const partner = tr.perspective?.partner || tr.side2?.player;
             const offered = tr.perspective?.offered || tr.side1;
@@ -114,7 +127,7 @@ export default function TradeHistoryPage() {
             return (
               <div
                 key={tr.id}
-                className="animate-fade-slide-up border border-border-strong bg-surface transition-colors duration-150 hover:border-accent-emerald"
+                className="border border-border-strong bg-surface transition-colors duration-150 hover:border-accent-emerald"
               >
                 {/* Trade Card Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-subheader px-4 py-2 font-mono text-xs">

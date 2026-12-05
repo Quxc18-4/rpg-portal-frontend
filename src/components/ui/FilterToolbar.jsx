@@ -132,7 +132,7 @@ export default function FilterToolbar({
             type="button"
             disabled={isCooldownActive}
             onClick={handleResetClick}
-            className={`relative overflow-hidden border px-3 py-1.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-150 ${
+            className={`relative inline-flex min-w-[122px] items-center justify-center overflow-hidden border px-3 py-1.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-150 ${
               isCooldownActive
                 ? 'cursor-not-allowed border-accent-amber/50 bg-canvas text-ink-secondary'
                 : 'cursor-pointer border-border-strong bg-subheader text-ink-primary hover:bg-canvas active:translate-y-px'

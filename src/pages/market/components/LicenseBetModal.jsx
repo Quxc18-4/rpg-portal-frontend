@@ -228,6 +228,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
 
   if (!license) return null;
 
+  const isInitialLoading = loading && !poolData;
   const isBettingOpen = Boolean(poolData?.isBettingOpen);
   const lockThreshold = Number(poolData?.lockThresholdPercent ?? 70);
   const minRacers = Number(poolData?.minActiveRacers ?? 2);
@@ -235,6 +236,21 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
     poolData?.leaderProgressPercent ?? license.raceStatus?.leaderProgressPercent ?? 0
   );
   const houseTaxPct = Number(poolData?.houseTaxPercent ?? 5);
+
+  const quickPresets =
+    lang === 'vi'
+      ? [
+          { label: '+1 Bạc (64Đ)', add: 64 },
+          { label: '+8 Bạc (512Đ)', add: 512 },
+          { label: '+1 Vàng (4,096Đ)', add: 4096 },
+          { label: '+5 Vàng', add: 4096 * 5 },
+        ]
+      : [
+          { label: '+1 Silver (64C)', add: 64 },
+          { label: '+8 Silver (512C)', add: 512 },
+          { label: '+1 Gold (4,096C)', add: 4096 },
+          { label: '+5 Gold', add: 4096 * 5 },
+        ];
 
   return createPortal(
     <div
@@ -254,7 +270,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
               <span className="font-bold uppercase text-accent-emerald">
                 [PARIMUTUEL BETTING // {poolData?.displayName || license.displayName || itemId}]
               </span>
-              {!loading && (
+              {!isInitialLoading && (
                 <StatusTag
                   label={
                     isBettingOpen
@@ -291,7 +307,13 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                     : 'bg-canvas text-ink-secondary hover:bg-surface'
                 }`}
               >
-                {autoRefresh ? '[LIVE 8S: ON]' : '[LIVE 8S: OFF]'}
+                {autoRefresh
+                  ? lang === 'vi'
+                    ? '[TỰ ĐỘNG 8S: BẬT]'
+                    : '[LIVE 8S: ON]'
+                  : lang === 'vi'
+                  ? '[TỰ ĐỘNG 8S: TẮT]'
+                  : '[LIVE 8S: OFF]'}
               </button>
             )}
             <button
@@ -300,7 +322,13 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
               onClick={() => reloadPool()}
               className="cursor-pointer border border-border-strong bg-canvas px-2.5 py-1 font-bold text-ink-primary transition-colors duration-150 hover:bg-surface active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? '[REFRESHING...]' : '[REFRESH]'}
+              {loading
+                ? lang === 'vi'
+                  ? '[ĐANG TẢI...]'
+                  : '[REFRESHING...]'
+                : lang === 'vi'
+                ? '[LÀM MỚI]'
+                : '[REFRESH]'}
             </button>
             <button
               type="button"
@@ -373,9 +401,11 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
               ]
             </div>
 
-            {loading ? (
+            {isInitialLoading ? (
               <div className="border border-border-strong bg-canvas p-4 text-center text-ink-secondary">
-                [LOADING BETTING POOL &amp; ODDS...]
+                {lang === 'vi'
+                  ? '[ĐANG TẢI KÈO CƯỢC & TỶ LỆ...]'
+                  : '[LOADING BETTING POOL & ODDS...]'}
               </div>
             ) : candidates.length === 0 ? (
               <div className="border border-border-strong bg-canvas p-4 text-center text-ink-secondary">
@@ -424,17 +454,33 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                             />
                           )}
                           {!isSelf && cand.completedCount > 0 && (
-                            <StatusTag label={`WON x${cand.completedCount}`} variant="neutral" />
+                            <StatusTag
+                              label={
+                                lang === 'vi'
+                                  ? `THẮNG x${cand.completedCount}`
+                                  : `WON x${cand.completedCount}`
+                              }
+                              variant="neutral"
+                            />
                           )}
                         </div>
 
                         <div className="flex items-center gap-1.5">
-                          <StatusTag label={`Quỹ: ${sharePct}%`} variant="amber" />
+                          <StatusTag
+                            label={
+                              lang === 'vi' ? `Quỹ: ${sharePct}%` : `Pool: ${sharePct}%`
+                            }
+                            variant="amber"
+                          />
                           <StatusTag
                             label={
                               cand.estimatedMultiplier
                                 ? `x${cand.estimatedMultiplier}${
-                                    cand.isMultiplierCapped ? ' MAX' : ''
+                                    cand.isMultiplierCapped
+                                      ? lang === 'vi'
+                                        ? ' TRẦN'
+                                        : ' MAX'
+                                      : ''
                                   }`
                                 : lang === 'vi'
                                 ? 'MỞ CỬA'
@@ -485,7 +531,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
           </div>
 
           {/* Khu vực đặt cược */}
-          {!loading && candidates.length > 0 && (
+          {!isInitialLoading && candidates.length > 0 && (
             <div className="space-y-3 border border-border-strong bg-canvas p-4">
               <div className="font-bold uppercase text-ink-primary">
                 [2 // {lang === 'vi' ? 'NHẬP MỨC CƯỢC & XÁC NHẬN' : 'STAKE AMOUNT & CONFIRM'}]
@@ -590,12 +636,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                     <span className="text-[10px] font-bold text-ink-secondary">
                       {lang === 'vi' ? 'CHỌN NHANH:' : 'QUICK STAKE:'}
                     </span>
-                    {[
-                      { label: '+1 Bạc (64Đ)', add: 64 },
-                      { label: '+8 Bạc (512Đ)', add: 512 },
-                      { label: '+1 Vàng (4,096Đ)', add: 4096 },
-                      { label: '+5 Vàng', add: 4096 * 5 },
-                    ].map((preset) => (
+                    {quickPresets.map((preset) => (
                       <button
                         key={preset.add}
                         type="button"
@@ -612,14 +653,14 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                       onClick={() => setTotalCopper(maxBetCopper)}
                       className="cursor-pointer border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-accent-amber transition-colors duration-150 hover:bg-subheader active:translate-y-px"
                     >
-                      [MAX 50V]
+                      {lang === 'vi' ? '[TỐI ĐA 50V]' : '[MAX 50G]'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setTotalCopper(MIN_BET_COPPER)}
                       className="cursor-pointer border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-accent-crimson transition-colors duration-150 hover:bg-subheader active:translate-y-px"
                     >
-                      [RESET 10Đ]
+                      {lang === 'vi' ? '[ĐẶT LẠI 10Đ]' : '[RESET 10C]'}
                     </button>
                   </div>
 
@@ -647,9 +688,15 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                               : `Est. return (${payoutEstimate.taxPct}% burn, max x${maxMultiplier}.0):`}
                           </span>
                           <strong className="text-accent-emerald">
-                            {payoutEstimate.estimatedTotalPayout.toLocaleString()} Đồng (x
+                            {payoutEstimate.estimatedTotalPayout.toLocaleString()}{' '}
+                            {lang === 'vi' ? 'Đồng' : 'Copper'} (x
                             {payoutEstimate.effectiveMultiplier}
-                            {payoutEstimate.isCapped ? ' — ĐẠT TRẦN' : ''})
+                            {payoutEstimate.isCapped
+                              ? lang === 'vi'
+                                ? ' — ĐẠT TRẦN'
+                                : ' — CAPPED'
+                              : ''}
+                            )
                           </strong>
                         </div>
                       )}
@@ -671,12 +718,16 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                   {submitReceipt && (
                     <div className="animate-fade-slide-up space-y-1 border-2 border-accent-emerald bg-surface p-3 text-accent-emerald">
                       <div className="font-bold">
-                        [PHIẾU CƯỢC ĐÃ GHI NHẬN // ID: {submitReceipt.betId}]
+                        [
+                        {lang === 'vi'
+                          ? 'PHIẾU CƯỢC ĐÃ GHI NHẬN'
+                          : 'BET TICKET RECORDED'}{' '}
+                        // ID: {submitReceipt.betId}]
                       </div>
                       <div className="text-[11px] text-ink-primary">
                         {lang === 'vi'
                           ? `Đã gửi lệnh trừ ${numericStake.toLocaleString()} Đồng vào server Minecraft cho cửa ${submitReceipt.candidateUsername}. Trạng thái: ${submitReceipt.status}.`
-                          : `Debit command for ${numericStake.toLocaleString()} Copper sent to Minecraft server for ${submitReceipt.candidateUsername}.`}
+                          : `Debit command for ${numericStake.toLocaleString()} Copper sent to Minecraft server for ${submitReceipt.candidateUsername}. Status: ${submitReceipt.status}.`}
                       </div>
                     </div>
                   )}

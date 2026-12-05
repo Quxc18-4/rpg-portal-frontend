@@ -28,7 +28,7 @@ function getBetStatusMeta(status, lang) {
       };
     case 'REFUNDED':
       return {
-        label: lang === 'vi' ? 'HOÀN 100% CƯỢC' : 'REFUNDED',
+        label: lang === 'vi' ? 'HOÀN TIỀN CƯỢC' : 'REFUNDED',
         variant: 'neutral',
       };
     case 'LOST':
@@ -42,7 +42,10 @@ function getBetStatusMeta(status, lang) {
         variant: 'crimson',
       };
     default:
-      return { label: status || 'UNKNOWN', variant: 'neutral' };
+      return {
+        label: status || (lang === 'vi' ? 'KHÔNG RÕ' : 'UNKNOWN'),
+        variant: 'neutral',
+      };
   }
 }
 
@@ -98,7 +101,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
       <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-5 font-mono text-xs">
         <div className="space-y-1">
           <div className="font-bold uppercase text-ink-primary">
-            [AUTHENTICATION REQUIRED // {lang === 'vi' ? 'CHƯA ĐĂNG NHẬP' : 'SIGN IN REQUIRED'}]
+            [{lang === 'vi' ? 'YÊU CẦU ĐĂNG NHẬP' : 'AUTHENTICATION REQUIRED'}]
           </div>
           <div className="text-ink-secondary">
             {lang === 'vi'
@@ -148,14 +151,16 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
                 onClick={() => onSelectLicenseByItemId(row.itemId)}
                 className="cursor-pointer border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-ink-primary transition-colors duration-150 hover:bg-subheader active:translate-y-px"
               >
-                [KÈO]
+                [{lang === 'vi' ? 'XEM KÈO' : 'POOL'}]
               </button>
             )}
           </div>
 
           <div className="text-[11px] text-ink-secondary">
             {lang === 'vi' ? 'Đặt vào:' : 'Candidate:'}{' '}
-            <strong className="text-accent-emerald">{row.candidateUsername || 'Unknown'}</strong>
+            <strong className="text-accent-emerald">
+              {row.candidateUsername || (lang === 'vi' ? 'Không rõ' : 'Unknown')}
+            </strong>
           </div>
 
           {row.winnerName && (
@@ -262,7 +267,9 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
             {summaryStats.activeCount}{' '}
             {lang === 'vi' ? 'phiếu đang chạy' : 'active tickets'}
             {summaryStats.pendingCount > 0
-              ? ` (${summaryStats.pendingCount} PENDING_DEBIT)`
+              ? lang === 'vi'
+                ? ` (${summaryStats.pendingCount} chờ trừ tiền)`
+                : ` (${summaryStats.pendingCount} pending debit)`
               : ''}
           </div>
         </div>
@@ -284,7 +291,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
       <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-bold uppercase text-ink-primary">
-            [MY BETTING LEDGER // {user.username}]
+            [{lang === 'vi' ? 'SỔ PHIẾU CƯỢC' : 'MY BETTING LEDGER'} // {user.username}]
           </span>
           {summaryStats.pendingCount > 0 && (
             <StatusTag
@@ -302,23 +309,36 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="cursor-pointer border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold outline-none transition-colors duration-150 focus:border-accent-emerald"
+            className="cursor-pointer border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold text-ink-primary outline-none transition-colors duration-150 focus:border-accent-emerald"
           >
-            <option value="ALL">STATUS: ALL</option>
-            <option value="CONFIRMED">CONFIRMED</option>
-            <option value="PENDING_DEBIT">PENDING_DEBIT</option>
-            <option value="WON">WON</option>
-            <option value="REFUNDED">REFUNDED</option>
-            <option value="LOST">LOST</option>
-            <option value="FAILED">FAILED</option>
+            <option value="ALL">
+              {lang === 'vi' ? 'TRẠNG THÁI: TẤT CẢ' : 'STATUS: ALL'}
+            </option>
+            <option value="CONFIRMED">
+              {lang === 'vi' ? 'ĐÃ XÁC NHẬN' : 'CONFIRMED'}
+            </option>
+            <option value="PENDING_DEBIT">
+              {lang === 'vi' ? 'CHỜ TRỪ TIỀN' : 'PENDING DEBIT'}
+            </option>
+            <option value="WON">{lang === 'vi' ? 'THẮNG CƯỢC' : 'WON'}</option>
+            <option value="REFUNDED">{lang === 'vi' ? 'HOÀN TIỀN' : 'REFUNDED'}</option>
+            <option value="LOST">{lang === 'vi' ? 'THUA CƯỢC' : 'LOST'}</option>
+            <option value="FAILED">{lang === 'vi' ? 'THẤT BẠI' : 'FAILED'}</option>
           </select>
 
           <button
             type="button"
+            disabled={loading}
             onClick={() => reload()}
-            className="cursor-pointer border border-border-strong bg-ink-primary px-3 py-1 text-[11px] font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px"
+            className="cursor-pointer border border-border-strong bg-ink-primary px-3 py-1 text-[11px] font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
           >
-            [REFRESH]
+            {loading
+              ? lang === 'vi'
+                ? '[ĐANG TẢI...]'
+                : '[REFRESHING...]'
+              : lang === 'vi'
+              ? '[LÀM MỚI]'
+              : '[REFRESH]'}
           </button>
         </div>
       </div>
@@ -335,6 +355,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
           rows={filteredItems}
           rowKey={(row, idx) => row.betId || idx}
           loading={loading}
+          minBodyHeightClass="min-h-[240px]"
         />
         <PaginationBar
           page={pagination.page}
