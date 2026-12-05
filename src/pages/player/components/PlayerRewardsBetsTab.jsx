@@ -22,6 +22,17 @@ function formatKitCooldown(remainingMs, lang) {
     : `${hours}h ${mins > 0 ? `${mins}m` : ''} cooldown`.trim();
 }
 
+function formatBetStatusLabel(rawStatus, lang) {
+  const st = String(rawStatus || '').toUpperCase();
+  if (lang !== 'vi') return st;
+  if (st === 'WON') return 'THẮNG CƯỢC';
+  if (st === 'LOST') return 'THUA CƯỢC';
+  if (st === 'FAILED') return 'THẤT BẠI';
+  if (st === 'REFUNDED') return 'HOÀN TIỀN';
+  if (st === 'PENDING' || st === 'ACTIVE') return 'ĐANG CHỜ';
+  return st;
+}
+
 export default function PlayerRewardsBetsTab({ lang }) {
   const { data: rewardsData, loading: rewardsLoading } = useAsyncData(async () => {
     try {
@@ -45,23 +56,31 @@ export default function PlayerRewardsBetsTab({ lang }) {
     for (const bounty of rewardsData.bountyRewards?.pendingList || []) {
       rows.push({
         id: `bounty_${bounty.bountyId}`,
-        type: 'BOUNTY REWARD',
+        type: lang === 'vi' ? 'THƯỞNG TRUY NÃ' : 'BOUNTY REWARD',
         title: bounty.zoneName || bounty.bountyId,
         detail: `+${Number(bounty.reputation || 0).toLocaleString()} REP`,
-        status: 'UNCLAIMED',
+        statusKey: 'UNCLAIMED',
+        statusLabel: lang === 'vi' ? 'CHƯA NHẬN' : 'UNCLAIMED',
       });
     }
     for (const kit of rewardsData.kits || []) {
       rows.push({
         id: `kit_${kit.kitName}`,
-        type: 'VIP / DAILY KIT',
-        title: `KIT: ${String(kit.kitName).toUpperCase()}`,
+        type: lang === 'vi' ? 'GÓI QUÀ VIP / NGÀY' : 'VIP / DAILY KIT',
+        title: `${lang === 'vi' ? 'GÓI QUÀ' : 'KIT'}: ${String(kit.kitName).toUpperCase()}`,
         detail: kit.canClaim
           ? lang === 'vi'
             ? 'Sẵn sàng nhận trong game'
             : 'Ready to claim in-game'
           : formatKitCooldown(kit.remainingMs, lang),
-        status: kit.canClaim ? 'AVAILABLE' : 'COOLDOWN',
+        statusKey: kit.canClaim ? 'AVAILABLE' : 'COOLDOWN',
+        statusLabel: kit.canClaim
+          ? lang === 'vi'
+            ? 'CÓ THỂ NHẬN'
+            : 'AVAILABLE'
+          : lang === 'vi'
+          ? 'ĐANG HỒI'
+          : 'COOLDOWN',
       });
     }
     return rows;
@@ -117,7 +136,7 @@ export default function PlayerRewardsBetsTab({ lang }) {
         return (
           <div className="space-y-1 font-mono text-xs">
             <div>
-              <StatusTag label={st} variant={variant} />
+              <StatusTag label={formatBetStatusLabel(st, lang)} variant={variant} />
             </div>
             <div className="text-[10px] text-ink-secondary">
               {formatDateTime(row.settledAt || row.createdAt, lang)}
@@ -137,7 +156,7 @@ export default function PlayerRewardsBetsTab({ lang }) {
           </span>
           {rewardsData?.monthlyCheckIn && (
             <span className="text-[11px] font-bold text-accent-emerald tabular-nums">
-              CHECK-IN: {rewardsData.monthlyCheckIn.currentProgress}/
+              {lang === 'vi' ? 'ĐIỂM DANH' : 'CHECK-IN'}: {rewardsData.monthlyCheckIn.currentProgress}/
               {rewardsData.monthlyCheckIn.maxDays}
             </span>
           )}
@@ -168,9 +187,9 @@ export default function PlayerRewardsBetsTab({ lang }) {
 
                 <div className="shrink-0">
                   <StatusTag
-                    label={row.status}
+                    label={row.statusLabel}
                     variant={
-                      row.status === 'UNCLAIMED' || row.status === 'AVAILABLE'
+                      row.statusKey === 'UNCLAIMED' || row.statusKey === 'AVAILABLE'
                         ? 'emerald'
                         : 'neutral'
                     }

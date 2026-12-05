@@ -42,7 +42,11 @@ export default function PlayerWorldSocialTab({ lang }) {
       key: 'name',
       header: lang === 'vi' ? 'ĐIỂM DỊCH CHUYỂN' : 'WAYSTONE',
       render: (row) => {
-        const shortId = row.waystoneId ? String(row.waystoneId).slice(0, 8).toUpperCase() : 'UNKNOWN';
+        const shortId = row.waystoneId
+          ? String(row.waystoneId).slice(0, 8).toUpperCase()
+          : lang === 'vi'
+          ? 'KHÔNG RÕ'
+          : 'UNKNOWN';
         const displayName =
           row.customName && row.customName.trim() !== ''
             ? row.customName
@@ -108,7 +112,15 @@ export default function PlayerWorldSocialTab({ lang }) {
         }
         return (
           <StatusTag
-            label={row.isOperational ? 'ACTIVE' : 'OFFLINE'}
+            label={
+              row.isOperational
+                ? lang === 'vi'
+                  ? 'HOẠT ĐỘNG'
+                  : 'ACTIVE'
+                : lang === 'vi'
+                ? 'NGOẠI TUYẾN'
+                : 'OFFLINE'
+            }
             variant={row.isOperational ? 'emerald' : 'amber'}
           />
         );

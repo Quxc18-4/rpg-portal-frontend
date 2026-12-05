@@ -36,11 +36,14 @@ export default function PlayerMountsTab({ lang }) {
         <button
           type="button"
           onClick={() => setSelectedMountSlot(row.slot)}
-          className="text-left font-mono text-xs transition-colors hover:text-accent-emerald"
+          className="cursor-pointer text-left font-mono text-xs transition-colors hover:text-accent-emerald"
         >
           <div className="font-bold text-ink-primary">
             #{row.slot} —{' '}
-            <MinecraftText text={row.customName || row.type || 'MOUNT'} defaultColor="#E7E5E4" />
+            <MinecraftText
+              text={row.customName || row.type || (lang === 'vi' ? 'THÚ CƯỠI' : 'MOUNT')}
+              defaultColor="#E7E5E4"
+            />
           </div>
           {row.customName && row.type && (
             <div className="text-[11px] text-ink-secondary">{row.type}</div>
@@ -66,7 +69,15 @@ export default function PlayerMountsTab({ lang }) {
       align: 'right',
       render: (row) => (
         <StatusTag
-          label={row.isDead ? (lang === 'vi' ? 'HỒI SINH' : 'INJURED') : 'READY'}
+          label={
+            row.isDead
+              ? lang === 'vi'
+                ? 'CHỜ HỒI SINH'
+                : 'INJURED'
+              : lang === 'vi'
+              ? 'SẴN SÀNG'
+              : 'READY'
+          }
           variant={row.isDead ? 'crimson' : 'emerald'}
         />
       ),

@@ -16,7 +16,8 @@ export default function PlayerHeaderKpi({
       <div className="flex flex-wrap items-start justify-between gap-4 border border-border-strong bg-surface p-4">
         <div>
           <div className="font-mono text-xs font-bold uppercase text-accent-emerald">
-            [PLAYER HUB // PERSONAL CHARACTER LEDGER]
+            [PLAYER HUB //{' '}
+            {lang === 'vi' ? 'HỒ SƠ NHÂN VẬT CÁ NHÂN' : 'PERSONAL CHARACTER LEDGER'}]
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-3">
             <PlayerBadge player={playerIdentity} linkToProfile={false} showUuid />

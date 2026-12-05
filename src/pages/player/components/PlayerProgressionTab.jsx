@@ -66,12 +66,13 @@ export default function PlayerProgressionTab({ lang }) {
       rows.push({
         id: `active_${qId}`,
         title: typeof qVal === 'object' ? qVal.title || qVal.name || qId : qId,
-        category: 'ACTIVE QUEST',
+        category: lang === 'vi' ? 'NHIỆM VỤ ĐANG LÀM' : 'ACTIVE QUEST',
         progressText:
           typeof qVal === 'object' && qVal.progress !== undefined
             ? `${qVal.progress}${qVal.target ? ` / ${qVal.target}` : ''}`
-            : String(qVal ?? 'IN PROGRESS'),
-        status: 'ACTIVE',
+            : String(qVal ?? (lang === 'vi' ? 'ĐANG THỰC HIỆN' : 'IN PROGRESS')),
+        statusKey: 'ACTIVE',
+        statusLabel: lang === 'vi' ? 'ĐANG LÀM' : 'ACTIVE',
       });
     }
 
@@ -83,9 +84,13 @@ export default function PlayerProgressionTab({ lang }) {
       rows.push({
         id: `bounty_${bId}`,
         title: typeof bVal === 'object' ? bVal.zoneName || bId : bId,
-        category: 'BOUNTY HUNT',
-        progressText: typeof bVal === 'object' ? JSON.stringify(bVal) : String(bVal ?? 'ACTIVE'),
-        status: 'BOUNTY',
+        category: lang === 'vi' ? 'SĂN TRUY NÃ' : 'BOUNTY HUNT',
+        progressText:
+          typeof bVal === 'object'
+            ? JSON.stringify(bVal)
+            : String(bVal ?? (lang === 'vi' ? 'ĐANG SĂN' : 'ACTIVE')),
+        statusKey: 'BOUNTY',
+        statusLabel: lang === 'vi' ? 'TRUY NÃ' : 'BOUNTY',
       });
     }
 
@@ -93,9 +98,10 @@ export default function PlayerProgressionTab({ lang }) {
       rows.push({
         id: `story_${storyId}`,
         title: storyId,
-        category: 'STORY QUEST',
+        category: lang === 'vi' ? 'NHIỆM VỤ CỐT TRUYỆN' : 'STORY QUEST',
         progressText: lang === 'vi' ? 'HOÀN TẤT' : 'DONE',
-        status: 'COMPLETED',
+        statusKey: 'COMPLETED',
+        statusLabel: lang === 'vi' ? 'HOÀN TẤT' : 'COMPLETED',
       });
     }
 
@@ -103,9 +109,10 @@ export default function PlayerProgressionTab({ lang }) {
       rows.push({
         id: `dyn_${dynId}`,
         title: dynId,
-        category: 'DYNAMIC QUEST',
+        category: lang === 'vi' ? 'NHIỆM VỤ ĐỘNG' : 'DYNAMIC QUEST',
         progressText: lang === 'vi' ? 'HOÀN TẤT' : 'DONE',
-        status: 'COMPLETED',
+        statusKey: 'COMPLETED',
+        statusLabel: lang === 'vi' ? 'HOÀN TẤT' : 'COMPLETED',
       });
     }
 
@@ -137,8 +144,8 @@ export default function PlayerProgressionTab({ lang }) {
       align: 'right',
       render: (row) => (
         <StatusTag
-          label={row.status}
-          variant={row.status === 'COMPLETED' ? 'emerald' : 'amber'}
+          label={row.statusLabel}
+          variant={row.statusKey === 'COMPLETED' ? 'emerald' : 'amber'}
         />
       ),
     },
@@ -151,11 +158,12 @@ export default function PlayerProgressionTab({ lang }) {
           <span className="font-bold uppercase text-ink-primary">
             [JOBS // {lang === 'vi' ? 'KỸ NĂNG NGHỀ NGHIỆP' : 'LIFE SKILLS'}]
           </span>
-          {jobsData && (
+          {/* {jobsData && (
             <span className="text-[11px] text-ink-secondary tabular-nums">
-              SCRAPS: <strong>{Number(jobsData.scraps || 0).toLocaleString()}</strong>
+              {lang === 'vi' ? 'MẢNH NL' : 'SCRAPS'}:{' '}
+              <strong>{Number(jobsData.scraps || 0).toLocaleString()}</strong>
             </span>
-          )}
+          )} */}
         </div>
 
         {jobsLoading ? (
@@ -172,7 +180,12 @@ export default function PlayerProgressionTab({ lang }) {
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <span className="font-bold text-ink-primary">{prof.name}</span>
-                    {prof.isCurrent && <StatusTag label="ACTIVE" variant="emerald" />}
+                    {prof.isCurrent && (
+                      <StatusTag
+                        label={lang === 'vi' ? 'ĐANG CHỌN' : 'ACTIVE'}
+                        variant="emerald"
+                      />
+                    )}
                   </div>
                   <span className="font-bold text-accent-emerald">LV.{prof.level}</span>
                 </div>
@@ -211,8 +224,8 @@ export default function PlayerProgressionTab({ lang }) {
           </span>
           {questsData && (
             <span className="text-[11px] text-ink-secondary tabular-nums">
-              DAILY: {questsData.daily?.completed ?? 0} // WEEKLY PTS:{' '}
-              {questsData.weekly?.points ?? 0}
+              {lang === 'vi' ? 'NV NGÀY' : 'DAILY'}: {questsData.daily?.completed ?? 0} //{' '}
+              {lang === 'vi' ? 'ĐIỂM TUẦN' : 'WEEKLY PTS'}: {questsData.weekly?.points ?? 0}
             </span>
           )}
         </div>

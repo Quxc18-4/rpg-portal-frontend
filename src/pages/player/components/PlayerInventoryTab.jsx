@@ -11,6 +11,7 @@ import {
   resolveItemClassification,
 } from '../../../utils/minecraftItem.util';
 
+const SCAN_COOLDOWN_SECONDS = 2;
 const MAIN_INVENTORY_SLOTS = Array.from({ length: 27 }, (_, i) => i + 9);
 const HOTBAR_SLOTS = Array.from({ length: 9 }, (_, i) => i);
 
@@ -28,18 +29,41 @@ const OFFHAND_SLOT_DEF = {
 };
 
 function unwrapSearchResponse(rawRes, fallbackKeyword = '') {
-  const payload = rawRes?.data?.data ?? rawRes?.data ?? rawRes ?? {};
+  const level1 = rawRes?.data !== undefined ? rawRes.data : rawRes;
+  const payload =
+    level1 && typeof level1 === 'object' && !Array.isArray(level1) && level1.data !== undefined
+      ? level1.data
+      : level1;
+
+  const items = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload?.items)
+    ? payload.items
+    : Array.isArray(payload?.matches)
+    ? payload.matches
+    : Array.isArray(payload?.results)
+    ? payload.results
+    : Array.isArray(payload?.records)
+    ? payload.records
+    : [];
+
+  const computedQty = items.reduce((sum, entry) => {
+    const core = entry?.item && typeof entry.item === 'object' ? entry.item : entry;
+    return sum + Number(core?.amount ?? 1);
+  }, 0);
+
   return {
-    keyword: payload.keyword ?? fallbackKeyword,
-    totalMatched: Number(
-      payload.totalMatched ?? (Array.isArray(payload.items) ? payload.items.length : 0)
-    ),
-    totalQuantity: Number(payload.totalQuantity ?? 0),
-    items: Array.isArray(payload.items) ? payload.items : [],
+    keyword: payload?.keyword ?? fallbackKeyword,
+    totalMatched: Number(payload?.totalMatched ?? payload?.total ?? items.length),
+    totalQuantity:
+      payload?.totalQuantity !== undefined && payload?.totalQuantity !== null
+        ? Number(payload.totalQuantity)
+        : computedQty,
+    items,
   };
 }
 
-function unwrapSearchItem(entry) {
+function unwrapSearchItem(entry, lang = 'vi') {
   if (!entry || typeof entry !== 'object') return {};
   const core = entry.item && typeof entry.item === 'object' ? entry.item : entry;
   const containerType = String(
@@ -47,11 +71,24 @@ function unwrapSearchItem(entry) {
   ).toUpperCase();
   const slot = entry.slot ?? core.slot;
   const bagUuid = entry.bagUuid || core.bagUuid || core.tags?.bag_uuid || null;
+  const cleanBagName = entry.bagName
+    ? String(entry.bagName).replace(/§[0-9a-fk-or]/gi, '')
+    : core.bagName
+    ? String(core.bagName).replace(/§[0-9a-fk-or]/gi, '')
+    : null;
+
+  const slotSuffix =
+    slot !== undefined && slot !== null
+      ? lang === 'vi'
+        ? `Ô #${slot}`
+        : `Slot #${slot}`
+      : '';
+
   const locationLabel =
     entry.locationLabel ||
-    (entry.bagName
-      ? `${entry.bagName} (${containerType}${slot !== undefined ? ` #${slot}` : ''})`
-      : `${containerType}${slot !== undefined ? ` #${slot}` : ''}`);
+    (cleanBagName
+      ? `${cleanBagName}${slotSuffix ? ` (${slotSuffix})` : ''}`
+      : `${containerType}${slotSuffix ? ` (${slotSuffix})` : ''}`);
 
   return {
     ...core,
@@ -59,7 +96,7 @@ function unwrapSearchItem(entry) {
     locationLabel,
     slot,
     bagUuid,
-    bagName: entry.bagName || core.bagName || null,
+    bagName: cleanBagName,
   };
 }
 
@@ -81,9 +118,19 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
   const [keyword, setKeyword] = useState('');
   const [searchResults, setSearchResults] = useState(null);
   const [searching, setSearching] = useState(false);
+  const [scanCooldown, setScanCooldown] = useState(0);
 
   const containerRef = useRef(null);
   const leftPanelRef = useRef(null);
+
+  // Đếm ngược cooldown 2s cho nút quét túi đồ
+  useEffect(() => {
+    if (scanCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setScanCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [scanCooldown]);
 
   const { data: invPayload, loading: invLoading } = useAsyncData(
     async () => {
@@ -200,21 +247,37 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
       const s = Number(it.slot);
       const label =
         s >= 36 && s <= 39
-          ? `Trang bị (Slot ${s})`
+          ? lang === 'vi'
+            ? `Trang bị (Slot ${s})`
+            : `Equipped (Slot ${s})`
           : s === 40
-          ? 'Tay phụ (Slot 40)'
+          ? lang === 'vi'
+            ? 'Tay phụ (Slot 40)'
+            : 'Off-hand (Slot 40)'
           : s >= 0 && s < 9
-          ? `Thanh phím tắt (Slot ${s})`
-          : `Túi đồ chính (Slot ${s})`;
+          ? lang === 'vi'
+            ? `Thanh phím tắt (Slot ${s})`
+            : `Hotbar (Slot ${s})`
+          : lang === 'vi'
+          ? `Túi đồ chính (Slot ${s})`
+          : `Main Inventory (Slot ${s})`;
       pushIfMatch(it, 'VANILLA', label);
     });
 
     enderChestItems.forEach((it) => {
-      pushIfMatch(it, 'ENDER_CHEST', `Rương Ender (Slot ${it.slot})`);
+      pushIfMatch(
+        it,
+        'ENDER_CHEST',
+        lang === 'vi' ? `Rương Ender (Slot ${it.slot})` : `Ender Chest (Slot ${it.slot})`
+      );
     });
 
     trinketsList.forEach((it, idx) => {
-      pushIfMatch(it, 'TRINKET', `Trang sức #${idx + 1}`);
+      pushIfMatch(
+        it,
+        'TRINKET',
+        lang === 'vi' ? `Trang sức #${idx + 1}` : `Trinket #${idx + 1}`
+      );
     });
 
     backpacksList.forEach((bag, bIdx) => {
@@ -226,7 +289,9 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
         pushIfMatch(
           it,
           'BACKPACK',
-          `${cleanBagName} [${bag.parentLocation} -> Slot ${bag.locatedAtSlot}] - Ô số ${it.slot}`,
+          lang === 'vi'
+            ? `${cleanBagName} [${bag.parentLocation} -> Slot ${bag.locatedAtSlot}] - Ô số ${it.slot}`
+            : `${cleanBagName} [${bag.parentLocation} -> Slot ${bag.locatedAtSlot}] - Slot #${it.slot}`,
           bag.bagUuid
         );
       });
@@ -242,16 +307,22 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
 
   const handleSearchSubmit = async (e) => {
     e.preventDefault();
+    if (searching || scanCooldown > 0) return;
+
     const trimmed = keyword.trim();
     if (!trimmed) {
       setSearchResults(null);
       return;
     }
+
     setSearching(true);
+    setScanCooldown(SCAN_COOLDOWN_SECONDS);
+
     try {
       if (typeof playerApi.searchMyInventory === 'function') {
         const res = await playerApi.searchMyInventory({ q: trimmed, slot: activeSlotNumber });
-        setSearchResults(unwrapSearchResponse(res, trimmed));
+        const parsed = unwrapSearchResponse(res, trimmed);
+        setSearchResults(parsed.items.length > 0 ? parsed : searchLocally(trimmed));
       } else {
         setSearchResults(searchLocally(trimmed));
       }
@@ -267,14 +338,14 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
   const armorGroup = ARMOR_ONLY_SLOTS.map((def) => ({
     key: def.key,
     selectKey: `armor:${def.slot}`,
-    label: def.label[lang],
+    label: def.label[lang] || def.label.en,
     item: vanillaSlotMap.get(def.slot) || null,
   }));
 
   const offhandEntry = {
     key: OFFHAND_SLOT_DEF.key,
     selectKey: `offhand:${OFFHAND_SLOT_DEF.slot}`,
-    label: OFFHAND_SLOT_DEF.label[lang],
+    label: OFFHAND_SLOT_DEF.label[lang] || OFFHAND_SLOT_DEF.label.en,
     item: vanillaSlotMap.get(OFFHAND_SLOT_DEF.slot) || null,
   };
 
@@ -286,6 +357,8 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
       selectKey: `trinket:${slotIdx}`,
       label: tItem?.tags?.trinket_type
         ? String(tItem.tags.trinket_type).toUpperCase()
+        : lang === 'vi'
+        ? `TRANG SỨC #${slotIdx + 1}`
         : `TRINKET #${slotIdx + 1}`,
       item: tItem,
     };
@@ -320,6 +393,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
     ? resolveItemClassification(inspectedItem, { forceEquipment: inspectedState.forceEquipment })
     : null;
   const inspectedLore = inspectedItem ? getRawItemLore(inspectedItem) : [];
+  const isScanDisabled = searching || scanCooldown > 0;
 
   return (
     <div className="space-y-4">
@@ -327,7 +401,9 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
       <div className="flex flex-col gap-2.5 border border-border-strong bg-surface px-4 py-3 font-mono text-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-bold uppercase text-amber-400">
-            [INVENTORY SCANNER // SLOT #{activeSlotNumber}]
+            {lang === 'vi'
+              ? `[QUÉT TÚI ĐỒ // SLOT #${activeSlotNumber}]`
+              : `[INVENTORY SCANNER // SLOT #${activeSlotNumber}]`}
           </span>
           <span className="text-[11px] text-ink-secondary">
             ({vanillaInventory.length} {lang === 'vi' ? 'vật phẩm trên người' : 'carried items'})
@@ -344,10 +420,35 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
           />
           <button
             type="submit"
-            disabled={searching}
-            className="shrink-0 border border-amber-500 bg-amber-500 px-3 py-1 font-bold text-[#141210] transition-colors hover:bg-amber-400 disabled:opacity-40"
+            disabled={isScanDisabled}
+            className={`relative shrink-0 cursor-pointer overflow-hidden border px-3 py-1 font-bold tabular-nums transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed ${
+              scanCooldown > 0
+                ? 'border-accent-amber/70 bg-canvas text-ink-secondary'
+                : 'border-amber-500 bg-amber-500 text-[#141210] hover:bg-amber-400 disabled:opacity-40'
+            }`}
           >
-            {searching ? '[...]' : '[SCAN]'}
+            {scanCooldown > 0 && (
+              <span
+                aria-hidden="true"
+                style={{
+                  width: `${(scanCooldown / SCAN_COOLDOWN_SECONDS) * 100}%`,
+                }}
+                className="pointer-events-none absolute inset-y-0 left-0 bg-accent-amber/15 transition-[width] duration-1000 linear"
+              />
+            )}
+            <span className="relative z-10">
+              {searching
+                ? lang === 'vi'
+                  ? '[ĐANG QUÉT...]'
+                  : '[SCANNING...]'
+                : scanCooldown > 0
+                ? lang === 'vi'
+                  ? `[QUÉT (${scanCooldown}S)]`
+                  : `[SCAN (${scanCooldown}S)]`
+                : lang === 'vi'
+                ? '[QUÉT]'
+                : '[SCAN]'}
+            </span>
           </button>
         </form>
       </div>
@@ -357,13 +458,15 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
         <div className="animate-fade-slide-up space-y-2 border border-amber-500/70 bg-surface p-3.5 font-mono text-xs">
           <div className="flex items-center justify-between gap-2 font-bold text-amber-300">
             <span className="break-all">
-              [MATCHED: {searchResults.totalMatched} SLOTS (x
-              {searchResults.totalQuantity}) FOR &quot;{searchResults.keyword}&quot;]
+              {lang === 'vi'
+                ? `[KHỚP: ${searchResults.totalMatched} Ô (x${searchResults.totalQuantity}) CHO "${searchResults.keyword}"]`
+                : `[MATCHED: ${searchResults.totalMatched} SLOTS (x${searchResults.totalQuantity}) FOR "${searchResults.keyword}"]`}
             </span>
             <button
               type="button"
               onClick={() => setSearchResults(null)}
-              className="shrink-0 border border-border-strong bg-canvas px-2 py-0.5 text-[10px] text-ink-primary hover:border-amber-500"
+              aria-label={lang === 'vi' ? 'Đóng kết quả tìm kiếm' : 'Close search results'}
+              className="shrink-0 cursor-pointer border border-border-strong bg-canvas px-2 py-0.5 text-[10px] text-ink-primary hover:border-amber-500"
             >
               [X]
             </button>
@@ -376,7 +479,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
           ) : (
             <div className="max-h-64 space-y-1.5 overflow-y-auto">
               {searchResults.items.map((rawMatch, idx) => {
-                const m = unwrapSearchItem(rawMatch);
+                const m = unwrapSearchItem(rawMatch, lang);
                 const matchCellKey = resolveSearchCellKey(m);
                 const handleFocusMatch = () => {
                   setInspectedState({ item: m, key: matchCellKey });
@@ -395,7 +498,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                       <button
                         type="button"
                         onClick={handleFocusMatch}
-                        className="truncate text-left font-sans text-xs font-bold text-ink-primary hover:text-amber-400"
+                        className="cursor-pointer truncate text-left font-sans text-xs font-bold text-ink-primary hover:text-amber-400"
                       >
                         <MinecraftText text={getRawItemName(m)} defaultColor="#E7E5E4" />{' '}
                         <span className="font-mono text-amber-400">x{m.amount ?? 1}</span>
@@ -601,9 +704,9 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                 <button
                   type="button"
                   onClick={() => setInspectedState(null)}
-                  className="border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary hover:text-ink-primary"
+                  className="cursor-pointer border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-ink-secondary hover:text-ink-primary"
                 >
-                  [CLEAR]
+                  [{lang === 'vi' ? 'XÓA' : 'CLEAR'}]
                 </button>
               )}
             </div>
@@ -651,7 +754,9 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                       )
                     )
                   ) : (
-                    <div className="text-ink-secondary">[NO LORE METADATA]</div>
+                    <div className="text-ink-secondary">
+                      [{lang === 'vi' ? 'KHÔNG CÓ MÔ TẢ VẬT PHẨM' : 'NO LORE METADATA'}]
+                    </div>
                   )}
                 </div>
               </div>
@@ -700,7 +805,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
             <div className="overflow-x-auto border-t border-border-subtle pt-3">
               <ChestGrid
                 gridId="ender"
-                title="ENDER CHEST (27 SLOTS)"
+                title={lang === 'vi' ? 'RƯƠNG ENDER (27 Ô)' : 'ENDER CHEST (27 SLOTS)'}
                 items={enderChestItems}
                 totalSlots={27}
                 mode="slot"
@@ -723,14 +828,14 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                   <button
                     type="button"
                     onClick={() => toggleAllBags(true)}
-                    className="border border-border-strong bg-canvas px-2 py-0.5 font-semibold transition-colors hover:border-amber-500 hover:bg-subheader"
+                    className="cursor-pointer border border-border-strong bg-canvas px-2 py-0.5 font-semibold transition-colors hover:border-amber-500 hover:bg-subheader"
                   >
                     {lang === 'vi' ? 'MỞ TẤT CẢ' : 'EXPAND ALL'}
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleAllBags(false)}
-                    className="border border-border-strong bg-canvas px-2 py-0.5 font-semibold transition-colors hover:border-amber-500 hover:bg-subheader"
+                    className="cursor-pointer border border-border-strong bg-canvas px-2 py-0.5 font-semibold transition-colors hover:border-amber-500 hover:bg-subheader"
                   >
                     {lang === 'vi' ? 'THU GỌN' : 'COLLAPSE ALL'}
                   </button>
@@ -748,7 +853,7 @@ export default function PlayerInventoryTab({ activeSlotNumber, lang }) {
                       <button
                         type="button"
                         onClick={() => toggleBag(bag.bagUuid)}
-                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-subheader"
+                        className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-subheader"
                       >
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-accent-emerald">
