@@ -4,6 +4,8 @@ import { shopApi } from '../../../api/services/shop.api';
 import { formatDateTime } from '../../../utils/date.util';
 import StatusTag from '../../../components/ui/StatusTag';
 
+const STATUS_CHECK_COOLDOWN_SECONDS = 5;
+
 function formatVnd(amount) {
   return `${Number(amount || 0).toLocaleString('vi-VN')} VNĐ`;
 }
@@ -42,8 +44,19 @@ export default function SamplePaymentQrModal({
 }) {
   const [copiedField, setCopiedField] = useState('');
   const [approving, setApproving] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [checkCooldown, setCheckCooldown] = useState(0);
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
+
+  // Đếm ngược cooldown 5s cho nút kiểm tra trạng thái đơn
+  useEffect(() => {
+    if (checkCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setCheckCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [checkCooldown]);
 
   // Khóa cuộn nền & hỗ trợ phím ESC đóng modal
   useEffect(() => {
@@ -79,6 +92,19 @@ export default function SamplePaymentQrModal({
     }
   };
 
+  const handleCheckStatus = async () => {
+    if (checkingStatus || checkCooldown > 0) return;
+    setCheckingStatus(true);
+    setCheckCooldown(STATUS_CHECK_COOLDOWN_SECONDS);
+    setActionError('');
+
+    try {
+      await onOrderUpdated?.();
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
   const handleSimulateApprove = async () => {
     if (approving || isPaid) return;
     setApproving(true);
@@ -103,6 +129,8 @@ export default function SamplePaymentQrModal({
     }
   };
 
+  const isCheckDisabled = checkingStatus || checkCooldown > 0;
+
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 transition-opacity duration-150"
@@ -111,7 +139,7 @@ export default function SamplePaymentQrModal({
       }}
     >
       <div
-        className="animate-fade-slide-up flex max-h-[92vh] w-full max-w-3xl flex-col border-2 border-border-strong bg-surface font-mono text-xs"
+        className="animate-fade-slide-up flex max-h-[92vh] w-full max-w-3xl flex-col border-2 border-border-strong bg-surface font-mono text-xs text-ink-primary"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -148,7 +176,7 @@ export default function SamplePaymentQrModal({
           <div className="grid gap-5 md:grid-cols-[230px_1fr]">
             {/* Khung mã QR mẫu */}
             <div className="flex flex-col items-center justify-center border-2 border-border-strong bg-white p-4">
-              <div className="mb-2 text-[10px] font-bold tracking-wider text-ink-primary">
+              <div className="mb-2 text-[10px] font-bold tracking-wider text-[#141210]">
                 VIETQR // DEMO
               </div>
               <svg
@@ -203,10 +231,10 @@ export default function SamplePaymentQrModal({
                   <button
                     type="button"
                     onClick={() => handleCopy('amount', order.amountVnd)}
-                    className={`cursor-pointer border border-border-strong px-1.5 py-0.5 text-[10px] font-bold transition-colors duration-150 active:translate-y-px ${
+                    className={`cursor-pointer border px-1.5 py-0.5 text-[10px] font-bold transition-colors duration-150 active:translate-y-px ${
                       copiedField === 'amount'
-                        ? 'bg-accent-emerald text-white'
-                        : 'bg-surface hover:bg-subheader'
+                        ? 'border-accent-emerald bg-accent-emerald text-[#141210]'
+                        : 'border-border-strong bg-surface text-ink-primary hover:border-accent-amber hover:bg-subheader'
                     }`}
                   >
                     {copiedField === 'amount' ? '[COPIED]' : '[COPY]'}
@@ -225,10 +253,10 @@ export default function SamplePaymentQrModal({
                   <button
                     type="button"
                     onClick={() => handleCopy('code', transferContent)}
-                    className={`cursor-pointer border border-border-strong px-1.5 py-0.5 text-[10px] font-bold transition-colors duration-150 active:translate-y-px ${
+                    className={`cursor-pointer border px-1.5 py-0.5 text-[10px] font-bold transition-colors duration-150 active:translate-y-px ${
                       copiedField === 'code'
-                        ? 'bg-accent-emerald text-white'
-                        : 'bg-surface hover:bg-subheader'
+                        ? 'border-accent-emerald bg-accent-emerald text-[#141210]'
+                        : 'border-border-strong bg-surface text-ink-primary hover:border-accent-amber hover:bg-subheader'
                     }`}
                   >
                     {copiedField === 'code' ? '[COPIED]' : '[COPY]'}
@@ -299,10 +327,36 @@ export default function SamplePaymentQrModal({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => onOrderUpdated?.()}
-                className="cursor-pointer border border-border-strong bg-canvas px-3.5 py-1.5 font-bold text-ink-primary transition-colors duration-150 hover:bg-subheader active:translate-y-px"
+                disabled={isCheckDisabled}
+                onClick={handleCheckStatus}
+                className={`relative cursor-pointer overflow-hidden border px-3.5 py-1.5 font-bold tabular-nums transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed ${
+                  checkCooldown > 0
+                    ? 'border-accent-amber/70 bg-canvas text-ink-secondary'
+                    : 'border-border-strong bg-canvas text-ink-primary hover:bg-subheader disabled:opacity-50'
+                }`}
               >
-                [{lang === 'vi' ? 'KIỂM TRA TRẠNG THÁI ĐƠN' : 'CHECK ORDER STATUS'}]
+                {checkCooldown > 0 && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: `${(checkCooldown / STATUS_CHECK_COOLDOWN_SECONDS) * 100}%`,
+                    }}
+                    className="pointer-events-none absolute inset-y-0 left-0 bg-accent-amber/15 transition-[width] duration-1000 linear"
+                  />
+                )}
+                <span className="relative z-10">
+                  {checkingStatus
+                    ? lang === 'vi'
+                      ? '[ĐANG KIỂM TRA...]'
+                      : '[CHECKING...]'
+                    : checkCooldown > 0
+                    ? lang === 'vi'
+                      ? `[KIỂM TRA TRẠNG THÁI (${checkCooldown}S)]`
+                      : `[CHECK STATUS (${checkCooldown}S)]`
+                    : lang === 'vi'
+                    ? '[KIỂM TRA TRẠNG THÁI ĐƠN]'
+                    : '[CHECK ORDER STATUS]'}
+                </span>
               </button>
               <button
                 type="button"

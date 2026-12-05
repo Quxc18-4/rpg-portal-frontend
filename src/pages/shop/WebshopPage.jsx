@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { shopApi } from '../../api/services/shop.api';
 import { marketApi } from '../../api/services/market.api';
@@ -9,6 +9,8 @@ import { formatDateTime } from '../../utils/date.util';
 import StatusTag from '../../components/ui/StatusTag';
 import DataTable from '../../components/ui/DataTable';
 import SamplePaymentQrModal from './components/SamplePaymentQrModal';
+
+const REFRESH_COOLDOWN_SECONDS = 5;
 
 function formatVnd(amount) {
   return `${Number(amount || 0).toLocaleString('vi-VN')} VNĐ`;
@@ -41,10 +43,38 @@ export default function WebshopPage() {
   const [quantities, setQuantities] = useState({});
   const [creatingPkgId, setCreatingPkgId] = useState('');
   const [buyingGoldVip, setBuyingGoldVip] = useState(false);
-  const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', text }
+  const [feedback, setFeedback] = useState(null); // { id, type: 'success' | 'queued' | 'error', text }
   const [activeQrOrder, setActiveQrOrder] = useState(null);
+  const [refreshCooldown, setRefreshCooldown] = useState(0);
+  const [ordersRevision, setOrdersRevision] = useState(0);
 
   const isAdmin = user?.role === 'ADMIN';
+
+  const showFeedback = (type, text) => {
+    setFeedback((prev) => ({
+      id: (prev?.id || 0) + 1,
+      type,
+      text,
+    }));
+  };
+
+  // Đếm ngược cooldown 5s cho nút làm mới danh sách đơn hàng
+  useEffect(() => {
+    if (refreshCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setRefreshCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [refreshCooldown]);
+
+  // Tự ẩn banner thông báo giao dịch sau 12s
+  useEffect(() => {
+    if (!feedback) return undefined;
+    const timer = setTimeout(() => {
+      setFeedback(null);
+    }, 12000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
 
   const {
     data: packagesData,
@@ -74,6 +104,13 @@ export default function WebshopPage() {
     return Math.min(20, Math.max(1, Number(quantities[pkg.id]) || 1));
   };
 
+  const handleRefreshMyOrders = () => {
+    if (myOrdersLoading || refreshCooldown > 0) return;
+    setRefreshCooldown(REFRESH_COOLDOWN_SECONDS);
+    setOrdersRevision((prev) => prev + 1);
+    reloadMyOrders();
+  };
+
   const handleCreateOrder = async (pkg) => {
     if (!isAuthenticated || creatingPkgId) return;
     setCreatingPkgId(pkg.id);
@@ -89,7 +126,7 @@ export default function WebshopPage() {
       setActiveQrOrder(created);
       await reloadMyOrders();
     } catch (err) {
-      setFeedback({ type: 'error', text: translateShopError(err, lang) });
+      showFeedback('error', translateShopError(err, lang));
     } finally {
       setCreatingPkgId('');
     }
@@ -103,15 +140,14 @@ export default function WebshopPage() {
     try {
       const res = await shopApi.purchaseVipWithGold();
       const payload = res?.data ?? res;
-      setFeedback({
-        type: 'success',
-        text:
-          lang === 'vi'
-            ? `Đã gửi lệnh trừ ${payload.goldCost} Vàng trong game để kích hoạt VIP ${payload.durationDays} ngày (ID: ${payload.actionId}). Vào game để nhận hiệu lực ngay.`
-            : `Queued in-game deduction of ${payload.goldCost} Gold for ${payload.durationDays}-day VIP (Action: ${payload.actionId}).`,
-      });
+      showFeedback(
+        'queued',
+        lang === 'vi'
+          ? `Đã gửi lệnh trừ ${payload.goldCost} Vàng trong game để kích hoạt VIP ${payload.durationDays} ngày (ID: ${payload.actionId}). Vào game để nhận hiệu lực ngay.`
+          : `Queued in-game deduction of ${payload.goldCost} Gold for ${payload.durationDays}-day VIP (Action: ${payload.actionId}).`
+      );
     } catch (err) {
-      setFeedback({ type: 'error', text: translateShopError(err, lang) });
+      showFeedback('error', translateShopError(err, lang));
     } finally {
       setBuyingGoldVip(false);
     }
@@ -121,6 +157,14 @@ export default function WebshopPage() {
     await Promise.all([reloadMyOrders(), reloadVipAccess()]);
     if (updatedOrder && activeQrOrder?.orderCode === updatedOrder.orderCode) {
       setActiveQrOrder(updatedOrder);
+    }
+    if (String(updatedOrder?.status || '').toUpperCase() === 'PAID') {
+      showFeedback(
+        'success',
+        lang === 'vi'
+          ? `Đơn hàng ${updatedOrder.orderCode} (${updatedOrder.packageName}) đã thanh toán thành công và đang chuyển vào nhân vật.`
+          : `Order ${updatedOrder.orderCode} (${updatedOrder.packageName}) is PAID and queued for in-game delivery.`
+      );
     }
   };
 
@@ -209,6 +253,8 @@ export default function WebshopPage() {
     },
   ];
 
+  const isRefreshDisabled = myOrdersLoading || refreshCooldown > 0;
+
   return (
     <div className="animate-fade-slide-up space-y-5">
       {/* Header Webshop */}
@@ -261,17 +307,50 @@ export default function WebshopPage() {
       </div>
 
       {/* Thông báo trạng thái giao dịch */}
-      {feedback && (
-        <div
-          className={`animate-fade-slide-up border-2 px-4 py-3 font-mono text-xs ${
-            feedback.type === 'error'
-              ? 'border-accent-crimson bg-surface text-accent-crimson'
-              : 'border-accent-emerald bg-surface text-accent-emerald'
-          }`}
-        >
-          [{feedback.type === 'error' ? 'ERROR' : 'QUEUED'} // {feedback.text}]
-        </div>
-      )}
+      {feedback && (() => {
+        const isError = feedback.type === 'error';
+        const isQueued = feedback.type === 'queued';
+
+        const bannerToneClass = isError
+          ? 'border-accent-crimson text-accent-crimson'
+          : isQueued
+          ? 'border-accent-amber text-accent-amber'
+          : 'border-accent-emerald text-accent-emerald';
+
+        const statusBadge = isError
+          ? lang === 'vi'
+            ? 'LỖI'
+            : 'ERROR'
+          : isQueued
+          ? lang === 'vi'
+            ? 'HÀNG ĐỢI'
+            : 'QUEUED'
+          : lang === 'vi'
+          ? 'THÀNH CÔNG'
+          : 'SUCCESS';
+
+        return (
+          <div
+            key={feedback.id || feedback.text}
+            role="status"
+            className={`animate-fade-slide-up flex items-start justify-between gap-3 border-2 bg-surface px-4 py-3 font-mono text-xs ${bannerToneClass}`}
+          >
+            <div className="min-w-0 flex-1 break-words leading-relaxed">
+              <span className="font-bold">[{statusBadge}]</span>{' '}
+              <span className="text-ink-primary">{feedback.text}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              aria-label={lang === 'vi' ? 'Đóng thông báo' : 'Dismiss notification'}
+              className="shrink-0 cursor-pointer border border-border-strong bg-canvas px-2 py-0.5 text-[11px] font-bold text-ink-secondary transition-colors duration-150 hover:bg-subheader hover:text-ink-primary active:translate-y-px"
+            >
+              [X]
+            </button>
+          </div>
+        );
+      })()}
 
       {!isAuthenticated && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-subheader px-4 py-3 font-mono text-xs">
@@ -439,10 +518,36 @@ export default function WebshopPage() {
             </span>
             <button
               type="button"
-              onClick={() => reloadMyOrders()}
-              className="cursor-pointer border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold transition-colors duration-150 hover:bg-surface active:translate-y-px"
+              disabled={isRefreshDisabled}
+              onClick={handleRefreshMyOrders}
+              className={`relative cursor-pointer overflow-hidden border px-2.5 py-1 text-[11px] font-bold tabular-nums transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed ${
+                refreshCooldown > 0
+                  ? 'border-accent-amber/70 bg-canvas text-ink-secondary'
+                  : 'border-border-strong bg-canvas text-ink-primary hover:bg-surface disabled:opacity-50'
+              }`}
             >
-              [REFRESH]
+              {refreshCooldown > 0 && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: `${(refreshCooldown / REFRESH_COOLDOWN_SECONDS) * 100}%`,
+                  }}
+                  className="pointer-events-none absolute inset-y-0 left-0 bg-accent-amber/15 transition-[width] duration-1000 linear"
+                />
+              )}
+              <span className="relative z-10">
+                {myOrdersLoading
+                  ? lang === 'vi'
+                    ? '[ĐANG TẢI...]'
+                    : '[REFRESHING...]'
+                  : refreshCooldown > 0
+                  ? lang === 'vi'
+                    ? `[LÀM MỚI (${refreshCooldown}S)]`
+                    : `[REFRESH (${refreshCooldown}S)]`
+                  : lang === 'vi'
+                  ? '[LÀM MỚI]'
+                  : '[REFRESH]'}
+              </span>
             </button>
           </div>
 
@@ -451,6 +556,7 @@ export default function WebshopPage() {
             rows={myOrders}
             rowKey={(row, idx) => row.orderCode || idx}
             loading={myOrdersLoading}
+            animateKey={`orders-r${ordersRevision}`}
           />
         </div>
       )}
