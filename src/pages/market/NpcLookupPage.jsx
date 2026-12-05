@@ -69,7 +69,7 @@ export default function NpcLookupPage() {
   }, [searchData, shopScope]);
 
   return (
-    <div className="space-y-4">
+    <div className="animate-fade-slide-up space-y-4">
       {/* Header trang */}
       <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-4">
         <div>
@@ -91,7 +91,7 @@ export default function NpcLookupPage() {
 
         <Link
           to="/market"
-          className="border border-border-strong bg-canvas px-3 py-1.5 font-mono text-xs font-semibold text-ink-primary hover:bg-subheader"
+          className="border border-border-strong bg-canvas px-3 py-1.5 font-mono text-xs font-semibold text-ink-primary transition-colors duration-150 hover:bg-subheader active:translate-y-px"
         >
           &lt; {lang === 'vi' ? 'QUAY LẠI CHỢ ĐẤU GIÁ' : 'BACK TO AUCTIONS'}
         </Link>
@@ -102,12 +102,12 @@ export default function NpcLookupPage() {
           [VERIFYING VIP CLEARANCE...]
         </div>
       ) : accessError ? (
-        <div className="border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
+        <div className="animate-fade-slide-up border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
           [ERROR // {accessError.message}]
         </div>
       ) : !isVip ? (
         /* Màn chắn quyền truy cập VIP */
-        <div className="space-y-4 border-2 border-accent-amber bg-surface p-6 font-mono text-xs">
+        <div className="animate-fade-slide-up space-y-4 border-2 border-accent-amber bg-surface p-6 font-mono text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <StatusTag label="403 // VIP PRIVILEGE REQUIRED" variant="crimson" />
             <span className="font-bold uppercase text-ink-primary">
@@ -173,14 +173,14 @@ export default function NpcLookupPage() {
               {!user ? (
                 <Link
                   to="/login"
-                  className="border border-border-strong bg-ink-primary px-4 py-2 font-bold text-white hover:bg-accent-emerald"
+                  className="border border-border-strong bg-ink-primary px-4 py-2 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px"
                 >
                   [{lang === 'vi' ? 'ĐĂNG NHẬP TÀI KHOẢN VIP' : 'SIGN IN WITH VIP'}]
                 </Link>
               ) : (
                 <Link
                   to="/shop"
-                  className="border border-border-strong bg-accent-amber px-4 py-2 font-bold text-white hover:bg-ink-primary"
+                  className="border border-border-strong bg-accent-amber px-4 py-2 font-bold text-white transition-colors duration-150 hover:bg-ink-primary active:translate-y-px"
                 >
                   [{lang === 'vi' ? 'NÂNG CẤP GÓI VIP TẠI WEBSHOP' : 'UPGRADE VIP AT WEBSHOP'}]
                 </Link>
@@ -227,12 +227,12 @@ export default function NpcLookupPage() {
                   ? 'Nhập tên vật phẩm cần tìm (có/không dấu, tối thiểu 2 ký tự)...'
                   : 'Search item name (min 2 chars)...'
               }
-              className="min-w-[260px] flex-1 border border-border-strong bg-canvas px-3 py-1.5 text-xs text-ink-primary"
+              className="min-w-[260px] flex-1 border border-border-strong bg-canvas px-3 py-1.5 text-xs text-ink-primary outline-none transition-colors duration-150 focus:border-accent-emerald"
             />
             <button
               type="submit"
               disabled={searchInput.trim().length < 2 || searchLoading}
-              className="border border-border-strong bg-ink-primary px-4 py-1.5 font-bold text-white hover:bg-accent-emerald disabled:opacity-50"
+              className="cursor-pointer border border-border-strong bg-ink-primary px-4 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
             >
               {searchLoading
                 ? '[SCANNING SHOPS...]'
@@ -243,13 +243,13 @@ export default function NpcLookupPage() {
           </form>
 
           {searchError && (
-            <div className="border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
+            <div className="animate-fade-slide-up border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
               [ERROR // {searchError.message}]
             </div>
           )}
 
           {searchData && !searchLoading && (
-            <>
+            <div key={searchData.query} className="animate-fade-slide-up space-y-4">
               {/* Bộ lọc nguồn bán & tổng kết */}
               <div className="flex flex-wrap items-center justify-between gap-2 border border-border-strong bg-surface px-4 py-2.5 font-mono text-xs">
                 <div className="text-ink-secondary tabular-nums">
@@ -272,7 +272,7 @@ export default function NpcLookupPage() {
                       key={tab.key}
                       type="button"
                       onClick={() => setShopScope(tab.key)}
-                      className={`border border-border-strong px-2.5 py-1 text-[11px] font-bold ${
+                      className={`cursor-pointer border border-border-strong px-2.5 py-1 text-[11px] font-bold transition-colors duration-150 active:translate-y-px ${
                         shopScope === tab.key
                           ? 'bg-accent-emerald text-white'
                           : 'bg-canvas text-ink-primary hover:bg-subheader'
@@ -403,7 +403,7 @@ export default function NpcLookupPage() {
                                 return (
                                   <tr
                                     key={copyId}
-                                    className="border-b border-border-subtle last:border-b-0 hover:bg-canvas"
+                                    className="border-b border-border-subtle transition-colors duration-150 last:border-b-0 hover:bg-canvas"
                                   >
                                     <td className="px-4 py-3">
                                       <div className="font-bold text-ink-primary">
@@ -435,7 +435,11 @@ export default function NpcLookupPage() {
                                           <button
                                             type="button"
                                             onClick={() => handleCopyCoords(copyId, coordString)}
-                                            className="border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-accent-emerald hover:bg-subheader"
+                                            className={`cursor-pointer border border-border-strong px-1.5 py-0.5 text-[10px] font-bold transition-colors duration-150 active:translate-y-px ${
+                                              copiedKey === copyId
+                                                ? 'bg-accent-emerald text-white'
+                                                : 'bg-canvas text-accent-emerald hover:bg-subheader'
+                                            }`}
                                           >
                                             {copiedKey === copyId ? '[COPIED]' : '[COPY]'}
                                           </button>
@@ -501,7 +505,7 @@ export default function NpcLookupPage() {
                   })}
                 </div>
               )}
-            </>
+            </div>
           )}
         </>
       )}

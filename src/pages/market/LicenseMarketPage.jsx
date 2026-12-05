@@ -18,7 +18,7 @@ export default function LicenseMarketPage() {
   const [activeTab, setActiveTab] = useState('POOLS'); // 'POOLS' | 'MY_BETS'
   const [selectedBetLicense, setSelectedBetLicense] = useState(null);
 
-  const { params, updateParams, resetParams } = useQueryParams({
+  const { params, updateParams } = useQueryParams({
     q: '',
     status: 'all',
     page: '1',
@@ -37,6 +37,24 @@ export default function LicenseMarketPage() {
       }),
     [params.q, apiStatusParam, params.page, params.limit]
   );
+
+  const handleResetFilters = () => {
+    const isAlreadyDefault =
+      !params.q &&
+      (params.status || 'all') === 'all' &&
+      String(params.page || '1') === '1';
+
+    if (isAlreadyDefault) {
+      reload();
+      return;
+    }
+
+    updateParams({
+      q: '',
+      status: 'all',
+      page: '1',
+    });
+  };
 
   const rawItems = useMemo(() => data?.items || [], [data]);
   const items = useMemo(() => {
@@ -57,18 +75,17 @@ export default function LicenseMarketPage() {
   const columns = [
     {
       key: 'itemId',
-      header: lang === 'vi' ? 'VẬT PHẨM // MÃ GIẤY PHÉP' : 'ITEM // LICENSE ID',
+      header: lang === 'vi' ? 'VẬT PHẨM GIẤY PHÉP' : 'LICENSE ITEM',
       render: (row) => {
         const racersCount = Number(row.raceStatus?.activeRacersCount || 0);
         const isOpen = Boolean(row.raceStatus?.isBettingOpen);
 
         return (
-          <div className="space-y-1 font-mono text-xs">
+          <div className="space-y-1.5 font-mono text-xs">
             <div className="font-sans text-sm font-bold text-ink-primary">
               {row.displayName || row.itemId}
             </div>
-            <div className="text-[11px] text-ink-secondary">{row.itemId}</div>
-            <div className="flex flex-wrap gap-1 pt-0.5">
+            <div className="flex flex-wrap gap-1">
               {row.raceStatus?.isHotRace && <StatusTag label="HOT RACE" variant="amber" />}
               {isOpen ? (
                 <StatusTag
@@ -199,7 +216,7 @@ export default function LicenseMarketPage() {
             <div className="ml-auto w-32 border border-border-strong bg-canvas p-0.5">
               <div
                 style={{ width: `${Math.min(100, Math.max(0, leaderPct))}%` }}
-                className={`h-1.5 ${
+                className={`h-1.5 transition-[width] duration-300 ${
                   leaderPct >= 70 ? 'bg-accent-crimson' : 'bg-accent-emerald'
                 }`}
               />
@@ -232,7 +249,7 @@ export default function LicenseMarketPage() {
             <button
               type="button"
               onClick={() => setSelectedBetLicense(row)}
-              className={`border border-border-strong px-3 py-1.5 text-[11px] font-bold ${
+              className={`cursor-pointer border border-border-strong px-3 py-1.5 text-[11px] font-bold transition-colors duration-150 active:translate-y-px ${
                 isOpen
                   ? 'bg-accent-emerald text-white hover:bg-ink-primary'
                   : 'bg-canvas text-ink-primary hover:bg-subheader'
@@ -266,7 +283,7 @@ export default function LicenseMarketPage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="animate-fade-slide-up space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-4">
         <div>
           <div className="font-mono text-xs font-bold uppercase text-accent-emerald">
@@ -286,7 +303,7 @@ export default function LicenseMarketPage() {
 
         <Link
           to="/market"
-          className="border border-border-strong bg-canvas px-3 py-1.5 font-mono text-xs font-semibold text-ink-primary hover:bg-subheader"
+          className="border border-border-strong bg-canvas px-3 py-1.5 font-mono text-xs font-semibold text-ink-primary transition-colors duration-150 hover:bg-subheader active:translate-y-px"
         >
           &lt; {lang === 'vi' ? 'QUAY LẠI CHỢ ĐẤU GIÁ' : 'BACK TO AUCTIONS'}
         </Link>
@@ -297,7 +314,7 @@ export default function LicenseMarketPage() {
         <button
           type="button"
           onClick={() => setActiveTab('POOLS')}
-          className={`border border-border-strong px-3.5 py-1.5 font-bold ${
+          className={`cursor-pointer border border-border-strong px-3.5 py-1.5 font-bold transition-colors duration-150 active:translate-y-px ${
             activeTab === 'POOLS'
               ? 'bg-ink-primary text-white'
               : 'bg-surface text-ink-primary hover:bg-canvas'
@@ -309,7 +326,7 @@ export default function LicenseMarketPage() {
         <button
           type="button"
           onClick={() => setActiveTab('MY_BETS')}
-          className={`border border-border-strong px-3.5 py-1.5 font-bold ${
+          className={`cursor-pointer border border-border-strong px-3.5 py-1.5 font-bold transition-colors duration-150 active:translate-y-px ${
             activeTab === 'MY_BETS'
               ? 'bg-accent-emerald text-white'
               : 'bg-surface text-ink-primary hover:bg-canvas'
@@ -320,7 +337,7 @@ export default function LicenseMarketPage() {
       </div>
 
       {activeTab === 'POOLS' ? (
-        <>
+        <div key="tab-pools" className="animate-fade-slide-up space-y-4">
           <div className="border border-border-strong bg-subheader px-4 py-2.5 font-mono text-xs text-ink-primary">
             <strong>[PARIMUTUEL RULES]:</strong>{' '}
             {lang === 'vi'
@@ -332,9 +349,7 @@ export default function LicenseMarketPage() {
             searchValue={params.q}
             onSearchChange={(q) => updateParams({ q })}
             searchPlaceholder={
-              lang === 'vi'
-                ? 'Tìm tên vật phẩm, mã giấy phép...'
-                : 'Search item name, license ID...'
+              lang === 'vi' ? 'Tìm tên vật phẩm giấy phép...' : 'Search license item name...'
             }
             filters={[
               {
@@ -356,11 +371,11 @@ export default function LicenseMarketPage() {
                 ],
               },
             ]}
-            onReset={resetParams}
+            onReset={handleResetFilters}
           />
 
           {error && (
-            <div className="border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
+            <div className="animate-fade-slide-up border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
               [ERROR // {error.message}]
             </div>
           )}
@@ -381,9 +396,11 @@ export default function LicenseMarketPage() {
               }
             />
           </div>
-        </>
+        </div>
       ) : (
-        <MyLicenseBetsTab onSelectLicenseByItemId={handleOpenPoolByItemId} lang={lang} />
+        <div key="tab-my-bets" className="animate-fade-slide-up">
+          <MyLicenseBetsTab onSelectLicenseByItemId={handleOpenPoolByItemId} lang={lang} />
+        </div>
       )}
 
       {selectedBetLicense && (

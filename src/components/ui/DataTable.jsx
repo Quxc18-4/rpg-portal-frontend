@@ -6,9 +6,19 @@ export default function DataTable({
   emptyText = '[KHÔNG CÓ DỮ LIỆU]',
   mobileCardMode = true,
   minBodyHeightClass = 'min-h-[420px]',
+  onRowClick,
 }) {
+  const isInteractive = typeof onRowClick === 'function';
+
   return (
-    <div className="w-full rounded-none border border-border-strong bg-surface font-mono text-xs">
+    <div className="relative w-full overflow-hidden rounded-none border border-border-strong bg-surface font-mono text-xs">
+      {/* Thanh quét radar mảnh trên mép bảng khi đang tải */}
+      {loading && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] overflow-hidden bg-border-subtle">
+          <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
+        </div>
+      )}
+
       {/* MOBILE CARD VIEW (< 768px) */}
       {mobileCardMode && (
         <div className="divide-y divide-border-strong md:hidden">
@@ -30,7 +40,10 @@ export default function DataTable({
               return (
                 <div
                   key={key}
-                  className="space-y-2 p-3.5 odd:bg-surface even:bg-canvas/60"
+                  onClick={isInteractive ? () => onRowClick(row, rIdx) : undefined}
+                  className={`space-y-2 p-3.5 transition-colors duration-150 odd:bg-surface even:bg-canvas/60 ${
+                    isInteractive ? 'cursor-pointer hover:bg-subheader/60' : ''
+                  }`}
                 >
                   {columns
                     .filter((col) => !col.hideOnMobile)
@@ -119,7 +132,10 @@ export default function DataTable({
                 return (
                   <tr
                     key={key}
-                    className="border-b border-border-subtle transition-colors duration-150 odd:bg-surface even:bg-canvas/50 hover:bg-subheader/60 last:border-b-0"
+                    onClick={isInteractive ? () => onRowClick(row, rIdx) : undefined}
+                    className={`border-b border-border-subtle transition-colors duration-150 odd:bg-surface even:bg-canvas/50 hover:bg-subheader/60 last:border-b-0 ${
+                      isInteractive ? 'cursor-pointer' : ''
+                    }`}
                   >
                     {columns.map((col, cIdx) => (
                       <td

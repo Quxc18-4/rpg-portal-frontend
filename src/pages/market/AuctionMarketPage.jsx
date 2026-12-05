@@ -19,7 +19,7 @@ export default function AuctionMarketPage() {
   const { lang } = useLanguage();
   const [selectedAuction, setSelectedAuction] = useState(null);
 
-  const { params, updateParams, resetParams } = useQueryParams({
+  const { params, updateParams } = useQueryParams({
     mode: 'active',
     q: '',
     sortBy: 'newest',
@@ -31,7 +31,7 @@ export default function AuctionMarketPage() {
 
   const isHistory = params.mode === 'history';
 
-  const { data, loading, error } = useAsyncData(
+  const { data, loading, error, reload } = useAsyncData(
     () => {
       const query = {
         q: params.q || undefined,
@@ -65,6 +65,31 @@ export default function AuctionMarketPage() {
       isAuthenticated,
     ]
   );
+
+  const handleResetFilters = () => {
+    setSelectedAuction(null);
+
+    const isAlreadyDefault =
+      !params.q &&
+      !params.status &&
+      !params.mine &&
+      (isHistory ? !params.sortBy : (params.sortBy || 'newest') === 'newest') &&
+      String(params.page || '1') === '1';
+
+    if (isAlreadyDefault) {
+      reload();
+      return;
+    }
+
+    updateParams({
+      mode: params.mode || 'active',
+      q: '',
+      sortBy: isHistory ? '' : 'newest',
+      status: '',
+      mine: '',
+      page: '1',
+    });
+  };
 
   const items = data?.items || [];
   const pagination = data?.pagination || { page: 1, totalPages: 1, total: 0 };
@@ -198,7 +223,7 @@ export default function AuctionMarketPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="animate-fade-slide-up space-y-4">
       {/* Sub-navigation Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-4">
         <div>
@@ -213,8 +238,11 @@ export default function AuctionMarketPage() {
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
           <button
             type="button"
-            onClick={() => updateParams({ mode: 'active', status: '' })}
-            className={`border border-border-strong px-3 py-1.5 font-semibold ${
+            onClick={() => {
+              setSelectedAuction(null);
+              updateParams({ mode: 'active', status: '', sortBy: 'newest', page: '1' });
+            }}
+            className={`cursor-pointer border border-border-strong px-3 py-1.5 font-semibold transition-colors duration-150 active:translate-y-px ${
               !isHistory
                 ? 'bg-ink-primary text-white'
                 : 'bg-canvas text-ink-primary hover:bg-subheader'
@@ -225,8 +253,11 @@ export default function AuctionMarketPage() {
 
           <button
             type="button"
-            onClick={() => updateParams({ mode: 'history', sortBy: '' })}
-            className={`border border-border-strong px-3 py-1.5 font-semibold ${
+            onClick={() => {
+              setSelectedAuction(null);
+              updateParams({ mode: 'history', sortBy: '', status: '', page: '1' });
+            }}
+            className={`cursor-pointer border border-border-strong px-3 py-1.5 font-semibold transition-colors duration-150 active:translate-y-px ${
               isHistory
                 ? 'bg-ink-primary text-white'
                 : 'bg-canvas text-ink-primary hover:bg-subheader'
@@ -237,14 +268,14 @@ export default function AuctionMarketPage() {
 
           <Link
             to="/market/licenses"
-            className="border border-border-strong bg-subheader px-3 py-1.5 font-semibold text-accent-emerald hover:bg-canvas"
+            className="border border-border-strong bg-subheader px-3 py-1.5 font-semibold text-accent-emerald transition-colors duration-150 hover:bg-canvas active:translate-y-px"
           >
             {lang === 'vi' ? 'GIẤY PHÉP KINH DOANH >' : 'TRADE LICENSES >'}
           </Link>
 
           <Link
             to="/market/npc-lookup"
-            className="border border-border-strong bg-subheader px-3 py-1.5 font-semibold text-accent-amber hover:bg-canvas"
+            className="border border-border-strong bg-subheader px-3 py-1.5 font-semibold text-accent-amber transition-colors duration-150 hover:bg-canvas active:translate-y-px"
           >
             [VIP // {lang === 'vi' ? 'TRA CỨU NPC' : 'NPC LOCATOR'}]
           </Link>
@@ -259,17 +290,20 @@ export default function AuctionMarketPage() {
           lang === 'vi' ? 'Tìm tên vật phẩm, lore, người bán...' : 'Search item, lore, seller...'
         }
         filters={filters}
-        onReset={resetParams}
+        onReset={handleResetFilters}
       />
 
       {error && (
-        <div className="border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
+        <div className="animate-fade-slide-up border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
           [ERROR // {error.message}]
         </div>
       )}
 
       {/* Main Ledger Table */}
-      <div>
+      <div
+        key={isHistory ? 'history-view' : 'active-view'}
+        className={isHistory ? 'animate-page-next' : 'animate-page-prev'}
+      >
         <DataTable
           columns={columns}
           rows={items}
@@ -287,7 +321,10 @@ export default function AuctionMarketPage() {
 
       {/* Selected Item Lore Drawer */}
       {selectedAuction && (
-        <div className="border-2 border-border-strong bg-surface p-4">
+        <div
+          key={selectedAuction.id}
+          className="animate-fade-slide-up border-2 border-border-strong bg-surface p-4"
+        >
           <div className="flex items-center justify-between border-b border-border-subtle pb-2.5">
             <span className="font-mono text-xs font-bold uppercase text-ink-primary">
               [INSPECT // {selectedAuction.id}]
@@ -295,7 +332,7 @@ export default function AuctionMarketPage() {
             <button
               type="button"
               onClick={() => setSelectedAuction(null)}
-              className="font-mono text-xs font-bold text-ink-secondary hover:text-ink-primary"
+              className="cursor-pointer font-mono text-xs font-bold text-ink-secondary transition-colors duration-150 hover:text-accent-crimson"
             >
               [X]
             </button>

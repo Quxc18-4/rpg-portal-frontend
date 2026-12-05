@@ -238,7 +238,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 transition-opacity duration-150"
       onClick={() => {
         if (!submitting) onClose?.();
       }}
@@ -254,7 +254,6 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
               <span className="font-bold uppercase text-accent-emerald">
                 [PARIMUTUEL BETTING // {poolData?.displayName || license.displayName || itemId}]
               </span>
-              <span className="text-[11px] text-ink-secondary">({itemId})</span>
               {!loading && (
                 <StatusTag
                   label={
@@ -286,10 +285,10 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
               <button
                 type="button"
                 onClick={() => setAutoRefresh((prev) => !prev)}
-                className={`border border-border-strong px-2.5 py-1 text-[11px] font-bold ${
+                className={`cursor-pointer border border-border-strong px-2.5 py-1 text-[11px] font-bold transition-colors duration-150 active:translate-y-px ${
                   autoRefresh
                     ? 'bg-accent-emerald/15 text-accent-emerald'
-                    : 'bg-canvas text-ink-secondary'
+                    : 'bg-canvas text-ink-secondary hover:bg-surface'
                 }`}
               >
                 {autoRefresh ? '[LIVE 8S: ON]' : '[LIVE 8S: OFF]'}
@@ -297,16 +296,17 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
             )}
             <button
               type="button"
+              disabled={loading}
               onClick={() => reloadPool()}
-              className="border border-border-strong bg-canvas px-2.5 py-1 font-bold hover:bg-surface"
+              className="cursor-pointer border border-border-strong bg-canvas px-2.5 py-1 font-bold text-ink-primary transition-colors duration-150 hover:bg-surface active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
             >
-              [REFRESH]
+              {loading ? '[REFRESHING...]' : '[REFRESH]'}
             </button>
             <button
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="border border-border-strong bg-ink-primary px-3 py-1 font-bold text-white hover:bg-accent-crimson"
+              className="cursor-pointer border border-border-strong bg-ink-primary px-3 py-1 font-bold text-white transition-colors duration-150 hover:bg-accent-crimson active:translate-y-px disabled:opacity-50"
             >
               [X]
             </button>
@@ -316,7 +316,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
         {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {/* 3 ô thống kê kèo */}
-          <div className="grid gap-3 sm:grid-cols-3 tabular-nums">
+          <div className="grid gap-3 tabular-nums sm:grid-cols-3">
             <div className="border border-border-strong bg-canvas p-3">
               <div className="text-[10px] font-bold uppercase text-ink-secondary">
                 {lang === 'vi' ? 'TỔNG QUỸ CƯỢC HIỆN TẠI' : 'TOTAL ACTIVE POOL'}
@@ -358,7 +358,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
           </div>
 
           {loadError && (
-            <div className="border border-accent-crimson bg-canvas p-3 text-accent-crimson">
+            <div className="animate-fade-slide-up border border-accent-crimson bg-canvas p-3 text-accent-crimson">
               [ERROR // {loadError.message}]
             </div>
           )}
@@ -403,12 +403,12 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                         setSelectedCandidateUuid(cand.candidateUuid);
                         setSubmitError('');
                       }}
-                      className={`flex flex-col justify-between space-y-2 border p-3.5 text-left tabular-nums ${
+                      className={`flex flex-col justify-between space-y-2 border p-3.5 text-left tabular-nums transition-colors duration-150 ${
                         isSelf
                           ? 'cursor-not-allowed border-border-subtle bg-canvas opacity-65'
                           : isSelected
-                          ? 'border-2 border-accent-emerald bg-canvas'
-                          : 'border-border-strong bg-surface hover:bg-canvas'
+                          ? 'cursor-pointer border-2 border-accent-emerald bg-canvas'
+                          : 'cursor-pointer border-border-strong bg-surface hover:bg-canvas'
                       }`}
                     >
                       <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -456,7 +456,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                         </div>
                         <div className="h-2 w-full border border-border-strong bg-surface">
                           <div
-                            className={`h-full ${
+                            className={`h-full transition-[width] duration-300 ${
                               cand.progressPercent >= lockThreshold
                                 ? 'bg-accent-crimson'
                                 : 'bg-accent-emerald'
@@ -510,7 +510,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                   </span>
                   <Link
                     to="/login"
-                    className="border border-border-strong bg-ink-primary px-3 py-1.5 font-bold text-white hover:bg-accent-emerald"
+                    className="border border-border-strong bg-ink-primary px-3 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px"
                   >
                     [{lang === 'vi' ? 'ĐĂNG NHẬP NGAY' : 'SIGN IN'}]
                   </Link>
@@ -523,7 +523,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                 </div>
               ) : (
                 <form onSubmit={handleSubmitBet} className="space-y-3">
-                  <div className="grid gap-2.5 sm:grid-cols-4 tabular-nums">
+                  <div className="grid gap-2.5 tabular-nums sm:grid-cols-4">
                     <div>
                       <label className="mb-1 block text-[10px] font-bold text-ink-secondary">
                         {lang === 'vi' ? 'VÀNG (1V = 4,096Đ)' : 'GOLD (1G = 4,096C)'}
@@ -534,7 +534,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                         max="50"
                         value={breakdown.gold}
                         onChange={(e) => handleUnitChange('gold', e.target.value)}
-                        className="w-full border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary"
+                        className="w-full border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary outline-none transition-colors duration-150 focus:border-accent-emerald"
                       />
                     </div>
 
@@ -547,7 +547,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                         min="0"
                         value={breakdown.silver}
                         onChange={(e) => handleUnitChange('silver', e.target.value)}
-                        className="w-full border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary"
+                        className="w-full border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary outline-none transition-colors duration-150 focus:border-accent-emerald"
                       />
                     </div>
 
@@ -560,7 +560,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                         min="0"
                         value={breakdown.copper}
                         onChange={(e) => handleUnitChange('copper', e.target.value)}
-                        className="w-full border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary"
+                        className="w-full border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary outline-none transition-colors duration-150 focus:border-accent-emerald"
                       />
                     </div>
 
@@ -581,7 +581,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                             )
                           )
                         }
-                        className="w-full border-2 border-accent-emerald bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary"
+                        className="w-full border-2 border-accent-emerald bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-primary outline-none transition-colors duration-150"
                       />
                     </div>
                   </div>
@@ -602,7 +602,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                         onClick={() =>
                           setTotalCopper((prev) => Math.min(maxBetCopper, prev + preset.add))
                         }
-                        className="border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-ink-primary hover:bg-subheader"
+                        className="cursor-pointer border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-ink-primary transition-colors duration-150 hover:bg-subheader active:translate-y-px"
                       >
                         {preset.label}
                       </button>
@@ -610,14 +610,14 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                     <button
                       type="button"
                       onClick={() => setTotalCopper(maxBetCopper)}
-                      className="border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-accent-amber hover:bg-subheader"
+                      className="cursor-pointer border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-accent-amber transition-colors duration-150 hover:bg-subheader active:translate-y-px"
                     >
                       [MAX 50V]
                     </button>
                     <button
                       type="button"
                       onClick={() => setTotalCopper(MIN_BET_COPPER)}
-                      className="border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-accent-crimson hover:bg-subheader"
+                      className="cursor-pointer border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-bold text-accent-crimson transition-colors duration-150 hover:bg-subheader active:translate-y-px"
                     >
                       [RESET 10Đ]
                     </button>
@@ -663,13 +663,13 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                   )}
 
                   {submitError && (
-                    <div className="border border-accent-crimson bg-surface p-2.5 text-accent-crimson">
+                    <div className="animate-fade-slide-up border border-accent-crimson bg-surface p-2.5 text-accent-crimson">
                       [ERROR // {submitError}]
                     </div>
                   )}
 
                   {submitReceipt && (
-                    <div className="space-y-1 border-2 border-accent-emerald bg-surface p-3 text-accent-emerald">
+                    <div className="animate-fade-slide-up space-y-1 border-2 border-accent-emerald bg-surface p-3 text-accent-emerald">
                       <div className="font-bold">
                         [PHIẾU CƯỢC ĐÃ GHI NHẬN // ID: {submitReceipt.betId}]
                       </div>
@@ -685,7 +685,7 @@ export default function LicenseBetModal({ license, onClose, onBetSuccess, lang =
                     <button
                       type="submit"
                       disabled={submitting || numericStake < MIN_BET_COPPER || !activeCandidate}
-                      className="border border-border-strong bg-accent-emerald px-5 py-2 font-bold text-white hover:bg-ink-primary disabled:opacity-50"
+                      className="cursor-pointer border border-border-strong bg-accent-emerald px-5 py-2 font-bold text-white transition-colors duration-150 hover:bg-ink-primary active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {submitting
                         ? lang === 'vi'

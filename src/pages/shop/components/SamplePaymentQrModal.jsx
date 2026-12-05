@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { shopApi } from '../../../api/services/shop.api';
 import { formatDateTime } from '../../../utils/date.util';
 import StatusTag from '../../../components/ui/StatusTag';
@@ -44,6 +45,25 @@ export default function SamplePaymentQrModal({
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
 
+  // Khóa cuộn nền & hỗ trợ phím ESC đóng modal
+  useEffect(() => {
+    if (!order) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !approving) {
+        onClose?.();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [order, approving, onClose]);
+
   if (!order) return null;
 
   const isPaid = String(order.status || '').toUpperCase() === 'PAID';
@@ -83,13 +103,15 @@ export default function SamplePaymentQrModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 transition-opacity duration-150"
+      onClick={() => {
+        if (!approving) onClose?.();
+      }}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col border-2 border-border-strong bg-surface font-mono text-xs"
+        className="animate-fade-slide-up flex max-h-[92vh] w-full max-w-3xl flex-col border-2 border-border-strong bg-surface font-mono text-xs"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -106,8 +128,9 @@ export default function SamplePaymentQrModal({
 
           <button
             type="button"
+            disabled={approving}
             onClick={onClose}
-            className="border border-border-strong bg-ink-primary px-3 py-1 font-bold text-white hover:bg-accent-crimson"
+            className="cursor-pointer border border-border-strong bg-ink-primary px-3 py-1 font-bold text-white transition-colors duration-150 hover:bg-accent-crimson active:translate-y-px disabled:opacity-50"
           >
             [X]
           </button>
@@ -180,7 +203,11 @@ export default function SamplePaymentQrModal({
                   <button
                     type="button"
                     onClick={() => handleCopy('amount', order.amountVnd)}
-                    className="border border-border-strong bg-surface px-1.5 py-0.5 text-[10px] font-bold hover:bg-subheader"
+                    className={`cursor-pointer border border-border-strong px-1.5 py-0.5 text-[10px] font-bold transition-colors duration-150 active:translate-y-px ${
+                      copiedField === 'amount'
+                        ? 'bg-accent-emerald text-white'
+                        : 'bg-surface hover:bg-subheader'
+                    }`}
                   >
                     {copiedField === 'amount' ? '[COPIED]' : '[COPY]'}
                   </button>
@@ -198,7 +225,11 @@ export default function SamplePaymentQrModal({
                   <button
                     type="button"
                     onClick={() => handleCopy('code', transferContent)}
-                    className="border border-border-strong bg-surface px-1.5 py-0.5 text-[10px] font-bold hover:bg-subheader"
+                    className={`cursor-pointer border border-border-strong px-1.5 py-0.5 text-[10px] font-bold transition-colors duration-150 active:translate-y-px ${
+                      copiedField === 'code'
+                        ? 'bg-accent-emerald text-white'
+                        : 'bg-surface hover:bg-subheader'
+                    }`}
                   >
                     {copiedField === 'code' ? '[COPIED]' : '[COPY]'}
                   </button>
@@ -235,13 +266,13 @@ export default function SamplePaymentQrModal({
           </div>
 
           {actionError && (
-            <div className="border border-accent-crimson bg-canvas p-3 text-accent-crimson">
+            <div className="animate-fade-slide-up border border-accent-crimson bg-canvas p-3 text-accent-crimson">
               [ERROR // {actionError}]
             </div>
           )}
 
           {actionMessage && (
-            <div className="border-2 border-accent-emerald bg-canvas p-3 text-accent-emerald">
+            <div className="animate-fade-slide-up border-2 border-accent-emerald bg-canvas p-3 text-accent-emerald">
               [SUCCESS // {actionMessage}]
             </div>
           )}
@@ -254,7 +285,7 @@ export default function SamplePaymentQrModal({
                   type="button"
                   disabled={approving}
                   onClick={handleSimulateApprove}
-                  className="border border-border-strong bg-accent-amber px-3.5 py-1.5 font-bold text-white hover:bg-ink-primary disabled:opacity-50"
+                  className="cursor-pointer border border-border-strong bg-accent-amber px-3.5 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-ink-primary active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {approving
                     ? '[APPROVING...]'
@@ -269,14 +300,14 @@ export default function SamplePaymentQrModal({
               <button
                 type="button"
                 onClick={() => onOrderUpdated?.()}
-                className="border border-border-strong bg-canvas px-3.5 py-1.5 font-bold text-ink-primary hover:bg-subheader"
+                className="cursor-pointer border border-border-strong bg-canvas px-3.5 py-1.5 font-bold text-ink-primary transition-colors duration-150 hover:bg-subheader active:translate-y-px"
               >
                 [{lang === 'vi' ? 'KIỂM TRA TRẠNG THÁI ĐƠN' : 'CHECK ORDER STATUS'}]
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="border border-border-strong bg-ink-primary px-4 py-1.5 font-bold text-white hover:bg-accent-emerald"
+                className="cursor-pointer border border-border-strong bg-ink-primary px-4 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px"
               >
                 [{lang === 'vi' ? 'ĐÓNG' : 'CLOSE'}]
               </button>
@@ -284,6 +315,7 @@ export default function SamplePaymentQrModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

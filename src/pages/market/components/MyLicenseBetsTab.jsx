@@ -65,7 +65,6 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
     return items.filter((row) => String(row.status || '').toUpperCase() === statusFilter);
   }, [items, statusFilter]);
 
-  // Tổng hợp nhanh số liệu trên trang hiện tại
   const summaryStats = useMemo(() => {
     let activeStaked = 0;
     let activeCount = 0;
@@ -109,7 +108,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
         </div>
         <Link
           to="/login"
-          className="border border-border-strong bg-ink-primary px-4 py-2 font-bold text-white hover:bg-accent-emerald"
+          className="border border-border-strong bg-ink-primary px-4 py-2 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px"
         >
           [{lang === 'vi' ? 'ĐĂNG NHẬP NGAY' : 'SIGN IN'}]
         </Link>
@@ -147,7 +146,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
               <button
                 type="button"
                 onClick={() => onSelectLicenseByItemId(row.itemId)}
-                className="border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-ink-primary hover:bg-subheader"
+                className="cursor-pointer border border-border-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-ink-primary transition-colors duration-150 hover:bg-subheader active:translate-y-px"
               >
                 [KÈO]
               </button>
@@ -239,8 +238,8 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
   return (
     <div className="space-y-4">
       {/* 3 ô thống kê nhanh */}
-      <div className="grid gap-3 sm:grid-cols-3 font-mono text-xs tabular-nums">
-        <div className="border border-border-strong bg-surface p-3.5">
+      <div className="grid gap-3 font-mono text-xs tabular-nums sm:grid-cols-3">
+        <div className="border border-border-strong bg-surface p-3.5 transition-colors duration-150 hover:border-accent-emerald">
           <div className="text-[10px] font-bold uppercase text-ink-secondary">
             {lang === 'vi' ? 'TỔNG PHIẾU ĐÃ ĐẶT' : 'TOTAL BET TICKETS'}
           </div>
@@ -252,7 +251,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
           </div>
         </div>
 
-        <div className="border border-border-strong bg-surface p-3.5">
+        <div className="border border-border-strong bg-surface p-3.5 transition-colors duration-150 hover:border-accent-emerald">
           <div className="text-[10px] font-bold uppercase text-ink-secondary">
             {lang === 'vi' ? 'ĐANG TREO CƯỢC (TRANG NÀY)' : 'ACTIVE STAKE (THIS PAGE)'}
           </div>
@@ -268,7 +267,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
           </div>
         </div>
 
-        <div className="border border-border-strong bg-surface p-3.5">
+        <div className="border border-border-strong bg-surface p-3.5 transition-colors duration-150 hover:border-accent-emerald">
           <div className="text-[10px] font-bold uppercase text-ink-secondary">
             {lang === 'vi' ? 'TIỀN THẮNG CƯỢC (TRANG NÀY)' : 'WON PAYOUTS (THIS PAGE)'}
           </div>
@@ -303,7 +302,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold"
+            className="cursor-pointer border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold outline-none transition-colors duration-150 focus:border-accent-emerald"
           >
             <option value="ALL">STATUS: ALL</option>
             <option value="CONFIRMED">CONFIRMED</option>
@@ -317,7 +316,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
           <button
             type="button"
             onClick={() => reload()}
-            className="border border-border-strong bg-ink-primary px-3 py-1 text-[11px] font-bold text-white hover:bg-accent-emerald"
+            className="cursor-pointer border border-border-strong bg-ink-primary px-3 py-1 text-[11px] font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px"
           >
             [REFRESH]
           </button>
@@ -325,7 +324,7 @@ export default function MyLicenseBetsTab({ onSelectLicenseByItemId, lang = 'vi' 
       </div>
 
       {error && (
-        <div className="border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
+        <div className="animate-fade-slide-up border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
           [ERROR // {error.message}]
         </div>
       )}

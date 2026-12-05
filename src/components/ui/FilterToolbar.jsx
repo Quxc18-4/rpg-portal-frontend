@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
-import { useDebounce } from '../../hooks/useDebounce';
+import { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../hooks/useLanguage';
+
+const RESET_COOLDOWN_SECONDS = 3;
 
 export default function FilterToolbar({
   searchValue = '',
@@ -13,7 +14,8 @@ export default function FilterToolbar({
   const { lang } = useLanguage();
   const [localSearch, setLocalSearch] = useState(searchValue);
   const [prevSearchProp, setPrevSearchProp] = useState(searchValue);
-  const debouncedSearch = useDebounce(localSearch, 350);
+  const [resetCooldown, setResetCooldown] = useState(0);
+  const debounceTimerRef = useRef(null);
 
   if (searchValue !== prevSearchProp) {
     setPrevSearchProp(searchValue);
@@ -21,23 +23,75 @@ export default function FilterToolbar({
   }
 
   useEffect(() => {
-    if (onSearchChange && debouncedSearch !== searchValue) {
-      onSearchChange(debouncedSearch);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
-  }, [debouncedSearch, onSearchChange, searchValue]);
+  }, [searchValue]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (resetCooldown <= 0) return undefined;
+    const timer = setTimeout(() => {
+      setResetCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [resetCooldown]);
+
+  const handleInputChange = (e) => {
+    const nextVal = e.target.value;
+    setLocalSearch(nextVal);
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      if (onSearchChange && nextVal !== searchValue) {
+        onSearchChange(nextVal);
+      }
+    }, 350);
+  };
+
+  const handleResetClick = () => {
+    if (resetCooldown > 0) return;
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+
+    setLocalSearch('');
+    setPrevSearchProp('');
+    setResetCooldown(RESET_COOLDOWN_SECONDS);
+    onReset?.();
+  };
+
+  const isCooldownActive = resetCooldown > 0;
+  const cooldownPercent = isCooldownActive
+    ? Math.round((resetCooldown / RESET_COOLDOWN_SECONDS) * 100)
+    : 0;
 
   return (
     <div className="flex flex-col gap-3 border border-border-strong bg-surface p-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-wrap items-center gap-2.5">
         {onSearchChange && (
-          <div className="flex w-full items-center border border-border-strong bg-canvas sm:w-auto">
+          <div className="flex w-full items-center border border-border-strong bg-canvas transition-colors duration-150 focus-within:border-accent-emerald sm:w-auto">
             <span className="shrink-0 border-r border-border-subtle px-2.5 py-1.5 font-mono text-[11px] font-semibold text-ink-secondary">
               {lang === 'vi' ? 'TÌM' : 'FIND'}
             </span>
             <input
               type="text"
               value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
+              onChange={handleInputChange}
               placeholder={
                 searchPlaceholder ||
                 (lang === 'vi' ? 'Từ khóa, tên vật phẩm...' : 'Keyword, item name...')
@@ -50,7 +104,7 @@ export default function FilterToolbar({
         {filters.map((filter) => (
           <div
             key={filter.key}
-            className="flex w-full items-center border border-border-strong bg-canvas sm:w-auto"
+            className="flex w-full items-center border border-border-strong bg-canvas transition-colors duration-150 focus-within:border-accent-emerald sm:w-auto"
           >
             <label
               htmlFor={`filter-${filter.key}`}
@@ -62,7 +116,7 @@ export default function FilterToolbar({
               id={`filter-${filter.key}`}
               value={filter.value ?? ''}
               onChange={(e) => filter.onChange(e.target.value)}
-              className="w-full bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink-primary outline-none sm:w-auto"
+              className="w-full cursor-pointer bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink-primary outline-none sm:w-auto"
             >
               {filter.options.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -76,13 +130,25 @@ export default function FilterToolbar({
         {onReset && (
           <button
             type="button"
-            onClick={() => {
-              setLocalSearch('');
-              onReset();
-            }}
-            className="border border-border-strong bg-subheader px-3 py-1.5 font-mono text-xs font-semibold text-ink-primary hover:bg-canvas"
+            disabled={isCooldownActive}
+            onClick={handleResetClick}
+            className={`relative overflow-hidden border px-3 py-1.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-150 ${
+              isCooldownActive
+                ? 'cursor-not-allowed border-accent-amber/50 bg-canvas text-ink-secondary'
+                : 'cursor-pointer border-border-strong bg-subheader text-ink-primary hover:bg-canvas active:translate-y-px'
+            }`}
           >
-            [{lang === 'vi' ? 'ĐẶT LẠI' : 'RESET'}]
+            <span className="relative z-10">
+              {isCooldownActive
+                ? `[${lang === 'vi' ? 'ĐẶT LẠI' : 'RESET'} (${resetCooldown}S)]`
+                : `[${lang === 'vi' ? 'ĐẶT LẠI' : 'RESET'}]`}
+            </span>
+            {isCooldownActive && (
+              <span
+                style={{ width: `${cooldownPercent}%` }}
+                className="pointer-events-none absolute inset-y-0 left-0 bg-accent-amber/15 transition-[width] duration-700 ease-linear"
+              />
+            )}
           </button>
         )}
       </div>

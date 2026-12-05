@@ -190,7 +190,7 @@ export default function WebshopPage() {
           <button
             type="button"
             onClick={() => setActiveQrOrder(row)}
-            className={`border border-border-strong px-2.5 py-1 font-mono text-[11px] font-bold ${
+            className={`cursor-pointer border border-border-strong px-2.5 py-1 font-mono text-[11px] font-bold transition-colors duration-150 active:translate-y-px ${
               isPaid
                 ? 'bg-canvas text-ink-primary hover:bg-subheader'
                 : 'bg-accent-emerald text-white hover:bg-ink-primary'
@@ -210,7 +210,7 @@ export default function WebshopPage() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="animate-fade-slide-up space-y-5">
       {/* Header Webshop */}
       <div className="flex flex-wrap items-center justify-between gap-3 border border-border-strong bg-surface p-4">
         <div>
@@ -245,7 +245,7 @@ export default function WebshopPage() {
           {isAdmin && (
             <Link
               to="/operator/shop-orders"
-              className="border border-border-strong bg-accent-crimson px-3 py-1.5 font-bold text-white hover:bg-ink-primary"
+              className="border border-border-strong bg-accent-crimson px-3 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-ink-primary active:translate-y-px"
             >
               [{lang === 'vi' ? 'DOANH THU & DUYỆT ĐƠN >' : 'REVENUE & APPROVALS >'}]
             </Link>
@@ -253,7 +253,7 @@ export default function WebshopPage() {
 
           <Link
             to="/market/npc-lookup"
-            className="border border-border-strong bg-canvas px-3 py-1.5 font-semibold text-accent-amber hover:bg-subheader"
+            className="border border-border-strong bg-canvas px-3 py-1.5 font-semibold text-accent-amber transition-colors duration-150 hover:bg-subheader active:translate-y-px"
           >
             [VIP // {lang === 'vi' ? 'TRA CỨU NPC' : 'NPC LOCATOR'}]
           </Link>
@@ -263,7 +263,7 @@ export default function WebshopPage() {
       {/* Thông báo trạng thái giao dịch */}
       {feedback && (
         <div
-          className={`border-2 px-4 py-3 font-mono text-xs ${
+          className={`animate-fade-slide-up border-2 px-4 py-3 font-mono text-xs ${
             feedback.type === 'error'
               ? 'border-accent-crimson bg-surface text-accent-crimson'
               : 'border-accent-emerald bg-surface text-accent-emerald'
@@ -282,7 +282,7 @@ export default function WebshopPage() {
           </span>
           <Link
             to="/login"
-            className="border border-border-strong bg-ink-primary px-3.5 py-1.5 font-bold text-white hover:bg-accent-emerald"
+            className="border border-border-strong bg-ink-primary px-3.5 py-1.5 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px"
           >
             [{lang === 'vi' ? 'ĐĂNG NHẬP NGAY' : 'SIGN IN'}]
           </Link>
@@ -291,13 +291,16 @@ export default function WebshopPage() {
 
       {/* Danh sách gói bán */}
       {packagesError && (
-        <div className="border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
+        <div className="animate-fade-slide-up border border-accent-crimson bg-surface px-4 py-3 font-mono text-xs text-accent-crimson">
           [ERROR // {packagesError.message}]
         </div>
       )}
 
       {packagesLoading ? (
-        <div className="border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
+        <div className="relative overflow-hidden border border-border-strong bg-surface p-6 text-center font-mono text-xs text-ink-secondary">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden bg-border-subtle">
+            <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
+          </div>
           [LOADING WEBSHOP PACKAGES...]
         </div>
       ) : (
@@ -311,8 +314,10 @@ export default function WebshopPage() {
             return (
               <div
                 key={pkg.id}
-                className={`flex flex-col justify-between border-2 bg-surface p-5 font-mono text-xs ${
-                  isVipPkg ? 'border-accent-amber' : 'border-border-strong'
+                className={`animate-fade-slide-up flex flex-col justify-between border-2 bg-surface p-5 font-mono text-xs transition-colors duration-150 ${
+                  isVipPkg
+                    ? 'border-accent-amber hover:bg-stage-elevated'
+                    : 'border-border-strong hover:border-accent-emerald'
                 }`}
               >
                 <div className="space-y-3">
@@ -356,7 +361,7 @@ export default function WebshopPage() {
                               [pkg.id]: Math.max(1, qty - 1),
                             }))
                           }
-                          className="border border-border-strong bg-canvas px-2 py-0.5 font-bold hover:bg-subheader"
+                          className="cursor-pointer border border-border-strong bg-canvas px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-subheader active:translate-y-px"
                         >
                           -
                         </button>
@@ -371,7 +376,7 @@ export default function WebshopPage() {
                               [pkg.id]: Math.min(20, Math.max(1, Number(e.target.value) || 1)),
                             }))
                           }
-                          className="w-14 border border-border-strong bg-canvas py-0.5 text-center font-bold text-ink-primary"
+                          className="w-14 border border-border-strong bg-canvas py-0.5 text-center font-bold text-ink-primary outline-none transition-colors duration-150 focus:border-accent-emerald"
                         />
                         <button
                           type="button"
@@ -381,7 +386,7 @@ export default function WebshopPage() {
                               [pkg.id]: Math.min(20, qty + 1),
                             }))
                           }
-                          className="border border-border-strong bg-canvas px-2 py-0.5 font-bold hover:bg-subheader"
+                          className="cursor-pointer border border-border-strong bg-canvas px-2 py-0.5 font-bold transition-colors duration-150 hover:bg-subheader active:translate-y-px"
                         >
                           +
                         </button>
@@ -394,7 +399,7 @@ export default function WebshopPage() {
                       type="button"
                       disabled={!isAuthenticated || creatingPkgId === pkg.id}
                       onClick={() => handleCreateOrder(pkg)}
-                      className="flex-1 border border-border-strong bg-ink-primary px-4 py-2 font-bold text-white hover:bg-accent-emerald disabled:opacity-50"
+                      className="flex-1 cursor-pointer border border-border-strong bg-ink-primary px-4 py-2 font-bold text-white transition-colors duration-150 hover:bg-accent-emerald active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {creatingPkgId === pkg.id
                         ? '[CREATING ORDER...]'
@@ -408,7 +413,7 @@ export default function WebshopPage() {
                         type="button"
                         disabled={!isAuthenticated || buyingGoldVip}
                         onClick={handlePurchaseVipWithGold}
-                        className="border border-border-strong bg-accent-amber px-3.5 py-2 font-bold text-white hover:bg-ink-primary disabled:opacity-50"
+                        className="cursor-pointer border border-border-strong bg-accent-amber px-3.5 py-2 font-bold text-white transition-colors duration-150 hover:bg-ink-primary active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {buyingGoldVip
                           ? '[QUEUING...]'
@@ -435,7 +440,7 @@ export default function WebshopPage() {
             <button
               type="button"
               onClick={() => reloadMyOrders()}
-              className="border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold hover:bg-surface"
+              className="cursor-pointer border border-border-strong bg-canvas px-2.5 py-1 text-[11px] font-bold transition-colors duration-150 hover:bg-surface active:translate-y-px"
             >
               [REFRESH]
             </button>

@@ -155,6 +155,10 @@
     scroll-behavior: smooth;
   }
 
+  html {
+    scrollbar-gutter: stable;
+  }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
