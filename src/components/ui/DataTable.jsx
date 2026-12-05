@@ -36,19 +36,19 @@ export default function DataTable({
         </div>
       )}
 
-      {/* Màn hình loading phủ ổn định chiều cao khi đang tìm kiếm / làm mới trên bảng đã có dữ liệu */}
+      {/* Neo hộp thoại chờ/tải ở đầu bảng để luôn nằm trong tầm mắt bất kể bảng ngắn hay dài */}
       {loading && hasExistingRows && (
-        <div
-          className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-surface/90 px-4 text-center backdrop-blur-[1px] ${minBodyHeightClass}`}
-        >
-          <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
-            {loadingText}
-          </span>
-          <span className="text-[11px] text-ink-secondary">
-            {lang === 'vi'
-              ? 'Hệ thống tự động khớp kết quả ngay khi hoàn tất'
-              : 'Matching results automatically upon completion'}
-          </span>
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-start bg-surface/90 px-4 pt-14 text-center backdrop-blur-[1px]">
+          <div className="sticky top-28 flex flex-col items-center gap-2">
+            <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
+              {loadingText}
+            </span>
+            <span className="text-[11px] text-ink-secondary">
+              {lang === 'vi'
+                ? 'Hệ thống tự động khớp kết quả ngay khi hoàn tất'
+                : 'Matching results automatically upon completion'}
+            </span>
+          </div>
         </div>
       )}
 
@@ -114,7 +114,11 @@ export default function DataTable({
       )}
 
       {/* TABLET & DESKTOP TABLE VIEW */}
-      <div className={`${mobileCardMode ? 'hidden md:block' : 'block'} w-full overflow-x-auto`}>
+      <div
+        className={`${
+          mobileCardMode ? 'hidden md:block' : 'block'
+        } w-full overflow-x-auto overflow-y-hidden`}
+      >
         <table className="w-full min-w-[680px] table-auto border-collapse lg:table-fixed">
           <colgroup>
             {columns.map((col, idx) => (

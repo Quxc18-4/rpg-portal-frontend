@@ -68,7 +68,7 @@ export default function TradeHistoryPage() {
     : '[LOADING TRADE LOGS...]';
 
   return (
-    <div className="animate-fade-slide-up space-y-4">
+    <div className="space-y-4">
       <div className="border border-border-strong bg-surface p-4">
         <div className="font-mono text-xs font-bold uppercase text-accent-emerald">
           [MARKET // DIRECT TRADE LOGS]
@@ -124,7 +124,7 @@ export default function TradeHistoryPage() {
       )}
 
       {effectiveLoading && !hasExistingTrades ? (
-        <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-2 overflow-hidden border border-border-strong bg-surface p-8 text-center font-mono text-xs">
+        <div className="relative flex min-h-[220px] flex-col items-center justify-center gap-2 overflow-hidden border border-border-strong bg-surface p-8 text-center font-mono text-xs">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden bg-border-subtle">
             <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
           </div>
@@ -133,19 +133,26 @@ export default function TradeHistoryPage() {
           </span>
         </div>
       ) : trades.length === 0 ? (
-        <div className="animate-fade-slide-up flex min-h-[260px] items-center justify-center border border-border-strong bg-surface p-8 text-center font-mono text-xs text-ink-secondary">
+        <div className="animate-fade-slide-up flex min-h-[220px] items-center justify-center border border-border-strong bg-surface p-8 text-center font-mono text-xs text-ink-secondary">
           [{lang === 'vi' ? 'CHƯA CÓ LỊCH SỬ GIAO DỊCH' : 'NO TRADE RECORDS FOUND'}]
         </div>
       ) : (
-        <div className="relative min-h-[260px]">
+        <div className={`relative ${effectiveLoading ? 'min-h-[200px]' : ''}`}>
           {effectiveLoading && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 border border-border-strong bg-surface/90 px-4 text-center font-mono text-xs backdrop-blur-[1px]">
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-start border border-border-strong bg-surface/90 px-4 pt-12 text-center font-mono text-xs backdrop-blur-[1px]">
               <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden bg-border-subtle">
                 <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
               </div>
-              <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
-                {loadingMessage}
-              </span>
+              <div className="sticky top-28 flex flex-col items-center gap-2">
+                <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
+                  {loadingMessage}
+                </span>
+                <span className="text-[11px] text-ink-secondary">
+                  {lang === 'vi'
+                    ? 'Hệ thống tự động khớp kết quả ngay khi hoàn tất'
+                    : 'Matching results automatically upon completion'}
+                </span>
+              </div>
             </div>
           )}
 
@@ -166,7 +173,6 @@ export default function TradeHistoryPage() {
                   key={tr.id}
                   className="border border-border-strong bg-surface transition-colors duration-150 hover:border-accent-emerald"
                 >
-                  {/* Trade Card Header */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-strong bg-subheader px-4 py-2 font-mono text-xs">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-ink-primary">
@@ -186,9 +192,7 @@ export default function TradeHistoryPage() {
                     </div>
                   </div>
 
-                  {/* Two-column Ledger Comparison */}
                   <div className="grid divide-y divide-border-subtle md:grid-cols-2 md:divide-x md:divide-y-0">
-                    {/* Offered Side */}
                     <div className="p-4">
                       <div className="flex items-center justify-between border-b border-border-subtle pb-2">
                         <span className="font-mono text-xs font-bold uppercase text-accent-crimson">
@@ -210,7 +214,6 @@ export default function TradeHistoryPage() {
                       </div>
                     </div>
 
-                    {/* Received Side */}
                     <div className="p-4">
                       <div className="flex items-center justify-between border-b border-border-subtle pb-2">
                         <span className="font-mono text-xs font-bold uppercase text-accent-emerald">
@@ -240,14 +243,12 @@ export default function TradeHistoryPage() {
       )}
 
       {trades.length > 0 && (
-        <div className="border-t border-border-strong">
-          <PaginationBar
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            total={pagination.total}
-            onPageChange={(nextPage) => updateParams({ page: nextPage }, { resetPage: false })}
-          />
-        </div>
+        <PaginationBar
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          onPageChange={(nextPage) => updateParams({ page: nextPage }, { resetPage: false })}
+        />
       )}
     </div>
   );

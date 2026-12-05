@@ -41,7 +41,7 @@ export default function AppShell() {
       <TopNavBar />
       <main
         key={location.pathname}
-        className={`${pageTransitionClass} mx-auto max-w-[1360px] px-3 py-5 sm:px-4 sm:py-6`}
+        className={`${pageTransitionClass} mx-auto max-w-[1360px] px-3 pt-5 pb-8 sm:px-4 sm:pt-6 sm:pb-10`}
       >
         <Outlet />
       </main>
