@@ -9,7 +9,7 @@ export default function DataTable({
   animateKey = 'default',
   emptyText,
   mobileCardMode = true,
-  minBodyHeightClass = 'min-h-[360px]',
+  emptyMinHeightClass = 'min-h-[220px]',
   onRowClick,
 }) {
   const { lang } = useLanguage();
@@ -25,30 +25,12 @@ export default function DataTable({
     ? '[ĐANG TẢI DỮ LIỆU...]'
     : '[LOADING DATA...]';
 
-  const hasExistingRows = rows.length > 0;
-
   return (
     <div className="relative w-full overflow-hidden rounded-none border border-border-strong bg-surface font-mono text-xs">
       {/* Thanh quét radar mảnh trên mép bảng khi đang tải hoặc chờ gõ */}
       {loading && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] overflow-hidden bg-border-subtle">
           <div className="animate-tactical-scan h-full w-1/3 bg-accent-emerald" />
-        </div>
-      )}
-
-      {/* Neo hộp thoại chờ/tải ở đầu bảng để luôn nằm trong tầm mắt bất kể bảng ngắn hay dài */}
-      {loading && hasExistingRows && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-start bg-surface/90 px-4 pt-14 text-center backdrop-blur-[1px]">
-          <div className="sticky top-28 flex flex-col items-center gap-2">
-            <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
-              {loadingText}
-            </span>
-            <span className="text-[11px] text-ink-secondary">
-              {lang === 'vi'
-                ? 'Hệ thống tự động khớp kết quả ngay khi hoàn tất'
-                : 'Matching results automatically upon completion'}
-            </span>
-          </div>
         </div>
       )}
 
@@ -60,17 +42,20 @@ export default function DataTable({
             !loading ? 'animate-fade-slide-up' : ''
           }`}
         >
-          {loading && !hasExistingRows ? (
-            <div
-              className={`flex flex-col items-center justify-center gap-2 px-4 py-8 text-center ${minBodyHeightClass}`}
-            >
+          {loading ? (
+            <div className="flex h-[240px] flex-col items-center justify-center gap-2 px-4 text-center">
               <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
                 {loadingText}
+              </span>
+              <span className="text-[11px] text-ink-secondary">
+                {lang === 'vi'
+                  ? 'Hệ thống tự động khớp kết quả ngay khi hoàn tất'
+                  : 'Matching results automatically upon completion'}
               </span>
             </div>
           ) : rows.length === 0 ? (
             <div
-              className={`flex items-center justify-center px-4 py-8 text-center text-ink-secondary ${minBodyHeightClass}`}
+              className={`flex items-center justify-center px-4 py-8 text-center text-ink-secondary ${emptyMinHeightClass}`}
             >
               {resolvedEmptyText}
             </div>
@@ -151,17 +136,20 @@ export default function DataTable({
             key={`desktop-${animateKey}`}
             className={!loading ? 'animate-fade-slide-up' : ''}
           >
-            {loading && !hasExistingRows ? (
+            {loading ? (
               <tr>
                 <td
                   colSpan={Math.max(1, columns.length)}
-                  className="px-4 py-8 text-center"
+                  className="px-4 text-center"
                 >
-                  <div
-                    className={`flex flex-col items-center justify-center gap-2 ${minBodyHeightClass}`}
-                  >
+                  <div className="flex h-[222px] flex-col items-center justify-center gap-2">
                     <span className="border border-border-strong bg-subheader px-3 py-1.5 font-bold text-accent-emerald">
                       {loadingText}
+                    </span>
+                    <span className="text-[11px] text-ink-secondary">
+                      {lang === 'vi'
+                        ? 'Hệ thống tự động khớp kết quả ngay khi hoàn tất'
+                        : 'Matching results automatically upon completion'}
                     </span>
                   </div>
                 </td>
@@ -172,7 +160,7 @@ export default function DataTable({
                   colSpan={Math.max(1, columns.length)}
                   className="px-4 py-8 text-center text-ink-secondary"
                 >
-                  <div className={`flex items-center justify-center ${minBodyHeightClass}`}>
+                  <div className={`flex items-center justify-center ${emptyMinHeightClass}`}>
                     {resolvedEmptyText}
                   </div>
                 </td>

@@ -268,7 +268,10 @@ export default function GuildDetailPage({ isMe = false }) {
               [{lang === 'vi' ? 'ĐANG MỞ RƯƠNG BANG...' : 'OPENING GUILD VAULT...'}]
             </div>
           ) : (
-            <div key={`${vaultPage}-${isSearchMode}`} className="animate-fade-slide-up overflow-x-auto">
+            <div
+              key={`${vaultPage}-${isSearchMode}`}
+              className="animate-fade-slide-up overflow-x-auto overflow-y-hidden"
+            >
               <ChestGrid
                 title={
                   isSearchMode

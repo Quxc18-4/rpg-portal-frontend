@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { guildApi } from '../../api/services/guild.api';
 import { useQueryParams } from '../../hooks/useQueryParams';
@@ -15,6 +16,9 @@ export default function GuildDirectoryPage() {
   const { lang } = useLanguage();
   const navigate = useNavigate();
 
+  const [isSearchPending, setIsSearchPending] = useState(false);
+  const [resetRevision, setResetRevision] = useState(0);
+
   const { params, updateParams, resetParams } = useQueryParams({
     q: '',
     sortBy: 'level',
@@ -22,7 +26,7 @@ export default function GuildDirectoryPage() {
     limit: '20',
   });
 
-  const { data, loading, error } = useAsyncData(
+  const { data, loading, error, reload } = useAsyncData(
     () =>
       guildApi.getGuilds({
         q: params.q || undefined,
@@ -32,6 +36,23 @@ export default function GuildDirectoryPage() {
       }),
     [params.q, params.sortBy, params.page, params.limit]
   );
+
+  const handleResetFilters = () => {
+    setIsSearchPending(false);
+    setResetRevision((prev) => prev + 1);
+
+    const isAlreadyDefault =
+      !params.q &&
+      (params.sortBy || 'level') === 'level' &&
+      String(params.page || '1') === '1';
+
+    if (isAlreadyDefault) {
+      reload();
+      return;
+    }
+
+    resetParams();
+  };
 
   const guilds = data?.items || [];
   const pagination = data?.pagination || { page: 1, totalPages: 1, total: 0 };
@@ -110,6 +131,7 @@ export default function GuildDirectoryPage() {
       <FilterToolbar
         searchValue={params.q}
         onSearchChange={(q) => updateParams({ q })}
+        onSearchPendingChange={setIsSearchPending}
         searchPlaceholder={
           lang === 'vi' ? 'Tìm tên bang hội hoặc [TAG]...' : 'Search guild name or [TAG]...'
         }
@@ -125,7 +147,7 @@ export default function GuildDirectoryPage() {
             ],
           },
         ]}
-        onReset={resetParams}
+        onReset={handleResetFilters}
       />
 
       {error && (
@@ -139,7 +161,9 @@ export default function GuildDirectoryPage() {
           columns={columns}
           rows={guilds}
           rowKey={(row) => row.id || row._id}
-          loading={loading}
+          loading={loading || isSearchPending}
+          isTypingSearch={isSearchPending}
+          animateKey={`${params.q}-${params.sortBy}-${params.page}-r${resetRevision}`}
           onRowClick={(row) => navigate(`/guilds/${encodeURIComponent(row.id || row._id)}`)}
         />
         <PaginationBar
